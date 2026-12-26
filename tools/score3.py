@@ -14,11 +14,10 @@ import os
 import subprocess
 import sys
 import numpy as np
-from score2_band import HORN, OPEN, R, SR, both, bump, body, ease, hall, hiss, hp, lp, ring, shape, sweep, through
-from score2_city import samples
+from score2_band import HORN, OPEN, R, SR, both, bump, body, ease, hall, hp, lp, ring, shape, sweep, through
 from score3_band import choir, pad
 from score3_beach import Beach
-from score3_desk import Desk, Table, curve, echo, master, save, settle, slow, swallow, window
+from score3_desk import Desk, Table, curve, echo, master, save, settle, slow, swallow, to_loudness, window
 from score3_film import Film
 from score3_groove import Rumba
 from score3_morning import Morning
@@ -43,6 +42,9 @@ def recording(line):
             path = os.path.join(folder, '%s.%s' % (line['id'], kind))
             if os.path.exists(path):
                 return path, 'cut'
+    robot = os.path.join(SHARED, 'work', 'film-norrsken', 'voices', 'robot', line['id'] + '.stand-in.wav')
+    if os.path.exists(robot):
+        return robot, 'stand-in'
     if 'clip' in line:
         return os.path.join(SHARED, 'work', 'voices', 'out', line['clip'] + '.mp3'), 'clip'
     path = os.path.join(OUT, 'voices', line['id'] + '.stand-in.aiff')
@@ -154,7 +156,7 @@ def grand(table, desk, report):
     return shape(dry * (1 - .25 * temple) + wet, both(hp(32), bump(300, .9, -1.5)))
 
 
-RUMBA = dict(guitar=-17, bass=-18.5, kick=-22, steps=-24, knock=-25, keys=-31, cups=-29, steam=-31, grinder=-30, palmes=-22, skins=-24, beep=-23, high=-17.5, low=-22, trumpets=-23, drops=-29, printer=-29, lift=-27, cymbals=-27, drums=-22)
+RUMBA = dict(guitar=-17.5, bass=-16.5, kick=-19.5, steps=-24, knock=-25, keys=-31, cups=-29, steam=-31, grinder=-30, palmes=-22, skins=-24, beep=-23, high=-17.5, low=-22, trumpets=-23, drops=-29, printer=-29, lift=-27, cymbals=-27, drums=-22)
 BEACH = dict(kick=-18.5, bass=-18, knock=-26, palmes=-25, steam=-28, keys=-31, cups=-29, skins=-24, grinder=-31, keysound=-20, chop=-24, lead=-19.5, wood=-24, pad=-24, beep=-24, high=-19, low=-23, drops=-29, printer=-30, steps=-25, lift=-27, cymbals=-28, drums=-22)
 
 
@@ -246,18 +248,8 @@ def scenes(table, cast, desk):
     return t['air'] + sum(t[k] * (.6 if k != 'pool' else .35) + ring(t[k], room) * wet for k, room, wet in rooms if k in t)
 
 
-def levels(table, points):
-    """A gain curve that keeps one value per shot and changes on the cut."""
-    B, out = table.beat, []
-    for s in table.shots:
-        a, b = s['at'] * B, (s['at'] + s['beats']) * B
-        first, last = points[s['id']] if isinstance(points[s['id']], tuple) else (points[s['id']],) * 2
-        out += [(a + .012, first), (b - .012, last)]
-    return out
-
-
-MUSIC = dict(sea=(-5, -2), batllo=-1.5, guell=-1, inside=2, pedrera=0, sagrada=(0, 2), zoom=(0, 2), door=0, card=0, fika=0, up=.5, interview=-1, spa=0, mugs=0, roof=2, end=(0, -5))
-NOISES = dict(sea=0, batllo=0, guell=0, inside=0, pedrera=0, sagrada=0, zoom=0, door=0, card=0, fika=0, up=0, interview=0, spa=0, mugs=0, roof=0, end=0)
+MUSIC = dict(sea=(-27, -19), batllo=-16.5, guell=-15.5, inside=-11.5, pedrera=-13, sagrada=(-14, -9.5), zoom=(-15, -12), door=-60, card=-21, fika=-21, up=-13, interview=-24, spa=-22, mugs=-33, roof=-10.5, end=(-14, -26))
+NOISES = dict(sea=-20, batllo=-27, guell=-28, inside=-36, pedrera=-27, sagrada=-25, zoom=-16, door=-22, card=-28, fika=-27, up=-27, interview=-33, spa=-19, mugs=-27, roof=-18, end=-29)
 
 
 def main():
@@ -278,7 +270,7 @@ def main():
     speech = lambda w: np.exp(-np.clip(np.abs(np.log2(w / 1500)) - 1.2, 0, 9) ** 2 / .4)
     aside = lambda x, whole, middle: (x - shape(x, speech) * (1 - 10 ** (middle * speaking / 20))) * 10 ** (whole * speaking / 20)
     out = ease(clock / .012) * (1 - ease((clock - table.length + .30) / .29))
-    air = swallow(aside(noises, -2, -5) * curve(clock, levels(table, NOISES)), clock, [silence])
+    air = swallow(aside(to_loudness(noises, clock, table, NOISES), -3, -7), clock, [silence])
     for v in wanted:
         player, mixer, name = VERSIONS[v]
         fresh(100)
@@ -287,7 +279,7 @@ def main():
         groove = mixer(desk, sorted(desk.tracks) if report else None)
         groove = swallow(groove, clock, [(max(cast.talk['n2'][1] + .03, 0), table.cue('interview', 'hired') * B), (table.start('mugs') * B, (table.start('roof') - .5) * B - .02)])
         music = swallow(morning * window(clock, 0, table.start('door') * B, .01, .01), clock, [silence]) + groove + pads + sunk(player, mixer, table, clock)
-        music = aside(music * curve(clock, levels(table, MUSIC)), -2.5, -6)
+        music = aside(to_loudness(music, clock, table, MUSIC), -4, -9)
         stems = {k: (x * out)[:, :n] for k, x in dict(music=music, noises=air, voices=voices).items()}
         if report:
             for k, x in stems.items():

@@ -3,11 +3,11 @@
 Same places and same tune as the rumba. The gate beeps with a long echo, the choir of the Sagrada Familia is cut into short chords, cups are the marimba.
 """
 import numpy as np
-from score2_band import R, clap, drum, ease, plate, timpani
+from score2_band import clap, drum, plate, timpani
 from score2_city import snap
 from score3_band import choir, deep, nylon, pad, rhodes, rubber, skin, wooden
 from score3_groove import ANSWER, House
-from score3_house import GATE, arrive, beep, cup, drop, grind, knock, printer, spacebar, steam, tray, tread
+from score3_house import GATE, arrive, beep, cup, grind, knock, printer, steam, tray, tread
 
 SAY = ((0, 69, .60), (.75, 69, .60), (1.5, 71, .24), (1.75, 69, .62), (2.5, 66, .45), (3, 61, .45), (3.5, 64, .45))
 
@@ -17,7 +17,8 @@ class Beach(House):
 
     swing = .022
     CHANGES = (('Gmaj9', 43), ('Fsm7', 42), ('Em9', 40), ('A13', 33))
-    KEYS = dict(Gmaj9=(59, 62, 66, 69), Fsm7=(57, 61, 64, 69), Em9=(59, 62, 66, 67), A13=(59, 62, 66, 67), Dmaj9=(57, 61, 64, 66))
+    KEYS = dict(Gmaj9=(59, 62, 66, 69), Fsm7=(57, 61, 64, 69), Em9=(59, 62, 66, 67), Asus=(59, 62, 64, 67), A13=(55, 59, 61, 66), Dmaj9=(57, 61, 64, 66))
+    WATER = dict(Gmaj9=(86, 90, 93, 98), Fsm7=(85, 88, 90, 97), Em9=(86, 88, 91, 98), A13=(85, 88, 90, 97))
     ROOTS = dict(Gmaj9=43, Fsm7=42, Em9=40, A13=33, Dmaj9=38)
 
     def harmony(self, beat, phase):
@@ -108,7 +109,7 @@ class Beach(House):
     def climb(self, a, b, sign):
         """Up: three chords in three beats over a floor that does not move."""
         beats = int(round(b - a))
-        steps = (('Gmaj9', 43), ('A13', 45), ('A13', 33))
+        steps = (('Gmaj9', 43), ('Asus', 45), ('A13', 33))
         self.drums(a, b, a, .9, 'kick snap steam keys congas grinder')
         for k in range(beats * 2):
             name, root = steps[min(2, k * 3 // (beats * 2))]
@@ -116,7 +117,7 @@ class Beach(House):
             self.hit('bass', rubber(root + (12 if k % 2 and root < 40 else 0), .20, .8), a + k / 2)
             if k % 2:
                 for j, m in enumerate(self.KEYS[name]):
-                    self.desk.put('keysound', rhodes(m + (2 if k == 5 else 0) * (m == 66), .22, .7), a + k / 2, 1, -.35 + .22 * j)
+                    self.desk.put('keysound', rhodes(m, .22, .7), a + k / 2, 1, -.35 + .22 * j)
         self.nave(a, 'Gmaj9')
         for k, m in enumerate((69, 71, 73, 74, 76, 78)):
             self.pluck(b - 1.5 + k / 4, m, .8, .4)
@@ -125,7 +126,7 @@ class Beach(House):
         for k, m in enumerate((57, 57, 61, 64)):
             self.hit('printer', printer(m, .10, .7), b - 1 + k / 4, 1, .5)
 
-    BASS_SAYS = ((0, 43, .40), (.75, 43, .40), (1.5, 45, .12), (1.75, 43, .38), (2.5, 42, .24), (3, 37, .24), (3.5, 40, .20), (4, 40, .40), (4.75, 40, .40), (5.5, 42, .12), (5.75, 40, .38), (6.5, 33, .24), (7, 37, .24), (7.5, 40, .20))
+    BASS_SAYS = ((0, 43, .40), (.75, 45, .40), (1.5, 47, .12), (1.75, 45, .38), (2.5, 42, .24), (3, 37, .24), (3.5, 40, .20), (4, 40, .40), (4.75, 47, .40), (5.5, 49, .12), (5.75, 47, .38), (6.5, 33, .24), (7, 37, .24), (7.5, 40, .20))
 
     def ask(self, a, stop):
         length = stop - a
@@ -138,10 +139,9 @@ class Beach(House):
     def hired(self, a, mug, joke, splash):
         bar = np.ceil(a)
         for k, m in enumerate(self.KEYS['Dmaj9']):
-            self.desk.put('keysound', rhodes(m, .5, .8), a, 1, -.35 + .22 * k)
+            self.desk.put('keysound', rhodes(m, .5, .6), a, .8, -.35 + .22 * k)
         self.desk.put('kick', deep(.9), a)
         self.desk.put('bass', rubber(38, .30, .8), a)
-        self.nave(a, 'Dmaj9', .8, .3)
         self.drums(bar, mug, bar, .85, 'kick snap steam keys cups congas')
         self.piano(bar, mug, bar, .6)
         self.line(bar, mug, bar, .8)
@@ -171,12 +171,9 @@ class Beach(House):
         tune = SAY + ANSWER
         self.tune(a, [n for n in tune if a + n[0] < thin], 1)
         self.sing(a, [n for n in tune if a + n[0] < thin], .85)
-        for at in (0, .75, 4.75):
+        for at in (0, .75, 1.75):
             self.gate(a + at, .6, .9)
-        water = (81, 86, 90, 93, 90, 86, 88, 98)
-        for k in range(int((thin - a) * 4)):
-            if k % 8 in (1, 2, 5, 7):
-                self.hit('drops', drop(water[k % 8], .7), a + k / 4, 1, .6 * (-1) ** k)
+        self.rain(a, thin, lambda beat: self.WATER[self.harmony(beat, a)[0]])
         for k, m in enumerate((61, 61, 64, 66)):
             self.hit('printer', printer(m, .10, .8), a + 3 + k / 4, 1, .5)
         self.desk.put('lift', arrive(81, .8), lift, 1, -.2)

@@ -24,14 +24,15 @@ STOPS = 'zoom.stop3'
 
 
 def steepest(sound, second, reach=.055):
-    """Milliseconds from `second` to the moment where the sound rises most."""
+    """Milliseconds from `second` to the first moment near it where the sound rises steeply."""
     a = int((second - reach - .02) * RATE)
     a = max(0, a)
     x = sound.mean(0)[a:int((second + reach + .02) * RATE)]
     e = np.sqrt(np.convolve(x ** 2, np.ones(96) / 96, 'same'))[::24]
     level = 20 * np.log10(e + e.max() * 1e-3 + 1e-9)
     rise = level[8:] - level[:-8]
-    k = int(np.argmax(rise))
+    k = int(np.argmax(rise > .6 * rise.max()))
+    k += int(np.argmax(rise[k:k + 8]))
     return (a / RATE + (k + 5) * 24 / RATE - second) * 1000, rise[k]
 
 

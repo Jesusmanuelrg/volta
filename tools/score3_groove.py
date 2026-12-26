@@ -9,7 +9,6 @@ from score3_house import GATE, arrive, beep, cup, drop, grind, knock, printer, s
 
 SAY = ((0, 69, .60), (.75, 69, .60), (1.5, 71, .24), (1.75, 69, .62), (2.5, 66, .45), (3, 63, .45), (3.5, 66, .45))
 ANSWER = ((4, 71, .60), (4.75, 71, .60), (5.5, 73, .24), (5.75, 71, .62), (6.5, 69, .45), (7, 73, .45), (7.5, 76, .45))
-HOME = (8, 74, 3.6)
 
 
 class House:
@@ -53,11 +52,18 @@ class House:
     def bow(self, beat, m, beats, v=.6, pan=0.0, **how):
         self.desk.put('high' if m >= 55 else 'low', bowed(m, beats * self.B, v, **how), beat, 1, pan)
 
-    def sing(self, start, notes, v=.7, up=0, late=None):
+    def sing(self, start, notes, v=.7):
         """Strings with the tune, in two octaves."""
         for at, m, d in notes:
             for octave, g, pan in ((12, 1, -.3), (0, .8, .05)):
-                self.bow(start + at, m + up + octave, d * .96, v * g, pan, attack=.025, release=.10)
+                self.bow(start + at, m + octave, d * .96, v * g, pan, attack=.025, release=.10)
+
+    def rain(self, a, b, notes):
+        """Drops in the gaps of the tune, from ear to ear. notes: the four of a chord for a beat."""
+        for k in range(int((b - a) * 4)):
+            place = (1, 2, 5, 7).index(k % 8) if k % 8 in (1, 2, 5, 7) else None
+            if place is not None:
+                self.hit('drops', drop(notes(a + k / 4)[place], .7), a + k / 4, 1, .6 * (-1) ** place)
 
     def play(self):
         """Every section between the beep at the gate and the beep at the end. Nothing here knows a time by heart: all come from the table or from the voices."""
@@ -76,6 +82,7 @@ class Rumba(House):
     """A. Two guitars with the ventilador, thumb bass, palmes, bongos, and the house in every gap."""
 
     CHANGES = (('D', 38, 45), ('B7', 35, 42), ('Em', 40, 47), ('A7', 33, 40))
+    WATER = dict(D=(86, 90, 93, 98), B7=(87, 90, 93, 99), Em=(88, 91, 95, 98), A7=(85, 88, 91, 97))
     HIGH = dict(D=(57, 62, 66, 69), B7=(57, 63, 66, 71), Em=(59, 64, 67, 71), A7=(57, 61, 64, 67), G=(59, 62, 67, 71), Gs=(59, 62, 65, 68))
 
     def harmony(self, beat, phase):
@@ -107,12 +114,12 @@ class Rumba(House):
         if 'right' in sides:
             self.pattern(a, b, phase, (0, 0, .5, .8, .7, 0, .8, .45, .5, 0, .45, .85, .7, .4, .8, .5), second)
 
-    def thumb(self, a, b, phase, v=.8, line=None):
+    def thumb(self, a, b, phase, v=.8):
         """The bass holds the three long steps of the clave: root, fifth, and the way to the next chord."""
         def play(beat, g, step):
             name, root, fifth = self.harmony(beat, phase)
             after = self.harmony(beat + 1, phase)[1]
-            m = root if step == 0 else fifth if step == 3 else (root + 12 if root + 12 < 50 else fifth) if step == 6 and after == root else after + (2 if after < root else -1) if step == 7 else fifth
+            m = root if step == 0 else after + (2 if after < root else -1) if step == 7 else fifth
             self.hit('bass', round_bass(m, {0: .40, 3: .36, 6: .15, 7: .12}[step], round(v * g, 1)), beat)
         self.pattern(a, b, phase, (1, 0, 0, .8, 0, 0, .75, .65), play)
 
@@ -198,7 +205,7 @@ class Rumba(House):
         for k, m in enumerate((57, 57, 61, 64)):
             self.hit('printer', printer(m, .10, .7), b - 1 + k / 4, 1, .5)
 
-    BASS_SAYS = ((0, 38, .42), (.75, 38, .42), (1.5, 40, .13), (1.75, 38, .40), (2.5, 35, .25), (3, 32, .25), (3.5, 35, .22), (4, 40, .42), (4.75, 40, .42), (5.5, 42, .13), (5.75, 40, .40), (6.5, 37, .25), (7, 33, .25), (7.5, 37, .22))
+    BASS_SAYS = ((0, 38, .42), (.75, 45, .42), (1.5, 47, .13), (1.75, 45, .40), (2.5, 42, .25), (3, 39, .25), (3.5, 35, .22), (4, 40, .42), (4.75, 47, .42), (5.5, 49, .13), (5.75, 47, .40), (6.5, 45, .25), (7, 37, .25), (7.5, 40, .22))
 
     def ask(self, a, stop):
         """Only the bass. It hums the tune to itself, for nobody else knows it yet, and shuts up when the question is asked."""
@@ -212,11 +219,10 @@ class Rumba(House):
     def hired(self, a, mug, joke, splash):
         """You are in: the band is back, small, stops before the last words, and holds its breath over the water."""
         bar = np.ceil(a)
-        self.guitars['left'].strum(CHORDS['D'], a * self.B, .9)
-        self.guitars['right'].strum(self.HIGH['D'], a * self.B, .8)
+        self.guitars['left'].strum(CHORDS['D'], a * self.B, .7, ring=.6)
         self.desk.put('bass', round_bass(38, .30, .9), a)
         self.desk.put('kick', box(.8), a)
-        self.desk.put('palmes', clap(.7), a, .8)
+        self.desk.put('palmes', clap(.6, 1), a, .6)
         for k, m in ((-.5, 33), (-.25, 37)):
             if bar + k > a + .2:
                 self.hit('bass', round_bass(m, .13, .8), bar + k)
@@ -248,7 +254,7 @@ class Rumba(House):
         tune = SAY + ANSWER
         self.sing(a, [n for n in tune if a + n[0] < thin], .95)
         for at, m, d in tune:
-            if a + at < thin and m == 69 or at in (4, 4.75):
+            if a + at < thin and m == 69:
                 self.gate(a + at, .6, .9)
             if a + at < thin:
                 self.guitars['right'].pluck(5, m, self.when(a + at), 1)
@@ -256,10 +262,7 @@ class Rumba(House):
             self.bow(a + at, m, d, .55, .3, attack=.04)
         for at, m, d in ((2.5, 78, .3), (3, 75, .3), (3.5, 78, .3), (2.5, 74, .3), (3, 71, .3), (3.5, 74, .3), (4, 76, .9), (4, 71, .9)):
             self.desk.put('trumpets', brass([(0, m, d, .8)], self.B, edge=.84), a + at, .24, .35 if m > 74 else .5)
-        water = (81, 86, 90, 93, 90, 86, 90, 98)
-        for k in range(int((thin - a) * 4)):
-            if k % 8 in (1, 2, 5, 7):
-                self.hit('drops', drop(water[k % 8] - (1 if (k // 8) % 4 == 1 and k % 8 in (1, 5) else 0), .7), a + k / 4, 1, .6 * (-1) ** k)
+        self.rain(a, thin, lambda beat: self.WATER[self.harmony(beat, a)[0]])
         for k, m in enumerate((59, 59, 62, 66)):
             self.hit('printer', printer(m, .10, .8), a + 3 + k / 4, 1, .5)
         self.desk.put('lift', arrive(81, .8), lift, 1, -.2)
@@ -281,7 +284,6 @@ class Rumba(House):
         self.desk.put('drums', timpani(50, .6), name, .6)
         self.guitars['left'].strum((38,) + CHORDS['D'][1:], name * self.B, .8, spread=.07)
         self.hit('bass', round_bass(38, 1.0, .8), name)
-        at, m, d = HOME
         first = under - name
         for k, v, pan in ((50, .6, .3), (57, .5, .2), (62, .5, 0), (66, .5, -.2), (69, .5, -.3), (74, .6, -.2), (86, .45, -.4)):
             self.bow(name, k, first - .05, v, pan, attack=.03, release=.25, swell=lambda u: 1 - .35 * u)

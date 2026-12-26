@@ -1,7 +1,7 @@
 """The noises of the Norrsken film, shot by shot, each in the room where it happens (tools/score3.py)."""
 import numpy as np
-from score2_band import R, both, ease, hiss, hp, lp, shape
-from score2_city import applause, babble, gull, roar, sea, stereo, steps, wander, whistle, whoosh, wide, wind
+from score2_band import R, both, ease, hp, lp, shape
+from score2_city import applause, babble, gull, roar, sea, steps, wander, whistle, whoosh, wide, wind
 from score3_house import GATE, bubbles, clink, cup, drop, gate, hum, inhale, lap, lift, milk, pip, revolving, sigh, sleeve, slide, spacebar, splash, swifts, tick, tray, under
 
 

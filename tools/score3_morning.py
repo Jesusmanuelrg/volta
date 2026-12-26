@@ -3,7 +3,7 @@
 The note that never moves is the note of the beep at the gate.
 """
 import numpy as np
-from score2_band import R, bowed, brass, drum, ease, harp, pizz, plate, roll, spicc, timpani
+from score2_band import R, bowed, brass, drum, harp, pizz, plate, roll, spicc, timpani
 from score3_band import choir, organ
 
 RUNS = (
@@ -136,7 +136,8 @@ class Morning:
         falls = ((rush, cue('stop1')), (cue('stop1') + .5, cue('stop2')), (cue('stop2') + .5, end))
         for part, ((a, b), notes) in enumerate(zip(falls, RUNS)):
             steps = int(round((b - a) * 8))
-            for k in range(steps):
+            self.strike(a, notes[-1] - 24, .8)
+            for k in range(steps - 1):
                 m, v, pan = notes[int(k * len(notes) / steps)], .55 + .4 * k / steps, .6 * np.cos(np.pi * k / steps)
                 for up, g in ((0, 1), (-12, .9), (-24, .6)):
                     if m + up >= 43:

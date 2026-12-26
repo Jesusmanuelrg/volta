@@ -3,7 +3,7 @@
 Nothing is recorded. A function gives one channel, or two where the thing is wide. `v` is how hard it is done, 0 to 1.
 """
 import numpy as np
-from score2_band import R, SR, _bow, bp, both, bump, ease, hiss, hp, hz, lp, modal, once, sec, shape, sweep
+from score2_band import R, SR, _bow, both, bump, ease, hiss, hp, hz, lp, modal, once, sec, shape, sweep
 from score2_city import add, breath, samples, stereo, thud, wander, wide
 
 GATE = 93
