@@ -1,2 +1,16 @@
-import { card } from './card.js';
-export default card('end', '16_end');
+// The end: blue hour over the beach. The camera goes on up and back from the roof until the house lies among the lights, the harbour and the hill behind it, and there it nearly stands.
+import { row, cue } from './card.js';
+import { dive } from './dive.js';
+/** Where people find the game. */
+export const ADDRESS = 'tourbarcelona.live';
+const beats = row('end').beats, end = beats * .6, at = name => cue('end', name), beat = .6, NAME = 'Norrsken House';
+const line = (kind, t, text, size, y, more) => ({ kind, t, len: end - t, hold: 1, live: 9, text, size, at: [.5, y], ...more });
+export default {
+  id: 'end', file: '16_end', beats, time: [[0, 'lit']], ev: .25, warmth: .2, haze: .5, take: 6, sea: 1, lights: 1, stars: .6, cells: { reach: 3600, max: 150 }, centre: [1570, 1985],
+  words: [line('dusk', at('name'), NAME, .088, .2), line('dusk', at('name') + beat, 'Now playable.', .088, .365), line('note', at('under'), 'See you at FIKA.', .034, .47), line('note', at('address'), ADDRESS, .026, .93, { lamp: at('beep') - at('address') })],
+  cam: { f: 0, fine: 2, hand: .04, keys: dive([1592, 14, 1998], [
+    { t: 0, far: 95, from: 78, high: 40, yaw: 6, down: 13, mm: 25 },
+    { t: 1.2, far: 160, from: 76, high: 60, yaw: 10, down: 10, mm: 25 },
+    { t: 2.4, far: 200, from: 74, high: 72, yaw: 12, down: 9, mm: 25, rest: .6 },
+    { t: end, far: 218, from: 72.5, high: 77, yaw: 13, down: 9, mm: 25, rest: .7 }]) },
+};
