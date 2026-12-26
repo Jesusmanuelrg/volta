@@ -5,14 +5,15 @@ import { L as LIT } from '../light/chunks.js';
 import { load } from '../norrsken/load.js';
 import { Daylight, hours } from '../norrsken/daylight.js';
 import { movingDoors } from '../norrsken/doors.js';
-import { houseFront } from '../norrsken/front.js';
-import { DEEP, LEVELS, LIFTS, level, revolve, toWorld, turned } from '../norrsken/plan.js';
+import { houseFront, pane } from '../norrsken/front.js';
+import { DEEP, GROUND, LEVELS, LIFTS, level, revolve, toWorld, turned } from '../norrsken/plan.js';
 import { inSight } from '../norrsken/sight.js';
 import { DEVELOPED, HOUSE } from '../norrsken/skin.js';
 import { HouseFloors } from '../norrsken/walk.js';
 import { alone } from './office.js';
-import { Contact, RoomLight, mirrorOf } from './house_light.js';
+import { Contact, RoomLight, Shadows, mirrorOf } from './house_light.js';
 import { Extras, Fine, Lead, seatNear, standing, thing } from './house_people.js';
+import { clearGlass, gates as fineGates } from './house_gate.js';
 import { pavement } from './house_things.js';
 import { smooth, track } from './track.js';
 
@@ -24,15 +25,24 @@ export const storeyAt = y => (STOREYS.findLast(l => l.y <= y + 0.05) ?? STOREYS[
 
 let kept = null;
 /** The house itself is read once, however many shots are filmed in it. */
-const building = () =>
+const building = renderer =>
   (kept ??= load().then(house => {
     const floors = new HouseFloors(house.head.levels, 0),
       daylight = new Daylight(house),
       doors = movingDoors(house, floors);
+    const shadows = new Shadows(renderer),
+      hall = house.levels.get(0).group,
+      { x, z0, z1 } = GROUND.gates,
+      clear = clearGlass();
+    for (const o of hall.children) if (o.name === 'gate' || (!o.isInstancedMesh && !o.material?.isShaderMaterial && Math.abs(o.position.x - x) < 0.6 && o.position.y < 1.3 && o.position.z > z0 - 0.1 && o.position.z < z1 + 0.1)) o.visible = false;
+    doors.rotor.traverse(o => {
+      if (o.material === pane) o.material = clear;
+    });
     daylight.depth.dispose();
-    daylight.depth = new THREE.WebGLRenderTarget(8192, 8192, { depthTexture: new THREE.DepthTexture(8192, 8192, THREE.FloatType) });
+    daylight.depth = shadows.empty;
+    house.shade = shadows.empty.depthTexture;
     house.group.add(daylight.sky);
-    return { house, floors, daylight, doors };
+    return { house, floors, daylight, doors, shadows };
   }));
 
 /** The front towards the street belongs to the town: it is borrowed with its walls, its lettering and its glass, and given back. The hall itself stands behind it here, so the small hall it brings along stays dark. */
@@ -64,13 +74,13 @@ export async function house(L, S) {
   const q = S.play ?? {},
     back = alone(),
     keep = [U.uNight, U.uWet, U.uDay].map(u => [u, u.value]),
-    { house, floors, daylight, doors } = await building(),
+    { house, floors, daylight, doors, shadows } = await building(L.renderer),
     scene = new THREE.Scene(),
     film = L.film,
     len = film.len;
   U.uNight.value = U.uWet.value = 0;
   U.uDay.value = 1;
-  LIT.lSh.value = new THREE.Vector4(0.5 / 3, 1 / 24, 0, 0);
+  LIT.lSh.value = new THREE.Vector4(0.5 / 3, 1 / 24, 1, 0);
 
   const cam = new THREE.PerspectiveCamera(40, 16 / 9, 0.05, 900),
     eyes = Array.from({ length: 49 }, (_, i) => {
@@ -91,6 +101,7 @@ export async function house(L, S) {
   for (const [id, l] of house.levels) l.group.visible = shown.has(id);
   daylight.sun(L.renderer, 'film');
   daylight.set(eyes[0].p, 'film', q.wet ?? 0);
+  shadows.aim();
   Object.assign(L.finish.look, DEVELOPED, { key: level(home).key ?? DEVELOPED.key });
 
   // light for whatever is not part of the bake
@@ -114,6 +125,12 @@ export async function house(L, S) {
   shadow.camera.updateProjectionMatrix();
   scene.add(sun, sun.target);
   for (const [id, l] of house.levels) for (const o of l.group.children) if (!o.isInstancedMesh && !o.material?.isShaderMaterial) undo.push(roomOf(level(id).hidden ? home : id).dress(o));
+
+  const machines = shown.has(0) ? fineGates() : null;
+  if (machines) {
+    scene.add(machines.root);
+    undo.push(roomOf(0).dress(machines.root));
+  }
 
   const before = eyes.some(e => e.p.z > DEEP) || q.front ? borrowFront(L, scene) : null;
   if (before) {
@@ -183,16 +200,16 @@ export async function house(L, S) {
   }
   const contact = new Contact();
   scene.add(contact);
+  for (const o of [sun, sun.target, ...players.map(p => p.root), ...props.map(p => p.m), ...(extras ? [extras.crowd] : [])]) shadows.add(o);
 
   // what opens
   const D = q.doors ?? {},
-    turnOf = track(D.turn ?? [[0, 20], [len, 20 + 26 * len]], [1, 1]),
+    turnOf = typeof D.turn === 'function' ? D.turn : track(D.turn ?? [[0, 20], [len, 20 + 26 * len]], [1, 1]),
     gates = (D.gates ?? []).map(([lane, tap, open = tap + 0.15, shut = 1e9]) => ({ g: floors.gates[lane], tap, open, shut })),
     lifts = (D.lifts ?? []).map(([id, n, open, shut = 1e9]) => ({ id, lift: LIFTS[n - 1], open, shut }));
   const openAt = (t, a, b, d) => smooth((t - a) / d) * (1 - smooth((t - b) / d));
 
-  const hour = daylight.now,
-    colour = V();
+  const colour = V();
   function arrange(t, c) {
     lens.copy(c.position);
     HOUSE.uTime.value = t;
@@ -211,9 +228,16 @@ export async function house(L, S) {
     for (const g of floors.gates) g.want = g.open = 0;
     for (const { g, tap, open, shut } of gates) {
       g.want = t >= tap && t < shut ? 1 : 0;
-      g.open = openAt(t, open, shut, 0.32);
+      g.open = openAt(t, open, shut, 0.36);
     }
     doors.update();
+    machines?.set(
+      floors.gates.map(g => {
+        const own = gates.find(o => o.g === g && g.want);
+        return { want: g.want, open: g.open, since: own ? t - own.tap : 9 };
+      }),
+      D.gates?.[0]?.[0] ?? 2
+    );
     doors.rotor.rotation.y = turnOf(t) * RAD;
     for (const { id, lift, open, shut } of lifts) doors.open(id, lift, openAt(t, open, shut, 0.7));
     contact.count = 0;
@@ -231,7 +255,7 @@ export async function house(L, S) {
     sun.target.position.set(f.x, y, f.z);
     sun.position.set(f.x, y, f.z).addScaledVector(HOUSE.uSun.value, 12);
     sun.color.setRGB(...colour.copy(HOUSE.uSunC.value).multiplyScalar(Math.PI).toArray());
-    sun.visible = true;
+    shadows.draw(scene);
   }
 
   // steel, glass and eyes mirror the house round them
@@ -243,13 +267,23 @@ export async function house(L, S) {
   const env = mirrorOf(L.renderer, scene, place);
   scene.environment = env.texture;
   scene.environmentIntensity = 1;
+  let steel = null;
+  if (machines && q.steel) {
+    const [t, ...at] = q.steel;
+    arrange(t, eyesAt(film, cam, t));
+    scene.updateMatrixWorld(true);
+    machines.root.visible = false;
+    for (const p of players) p.root.visible = false;
+    steel = mirrorOf(L.renderer, scene, at, 512);
+    machines.root.visible = true;
+    machines.mirror(steel.texture);
+  }
 
   return {
     scene,
     open: 1.15,
     players: named,
     floors,
-    hour,
     /** A place and a bearing of the house as the map of the city has them. */
     world: ([x, z, yaw = 0, v = 0]) => {
       const [a, b] = toWorld(x, z);
@@ -266,6 +300,7 @@ export async function house(L, S) {
       for (const { id, lift } of lifts) doors.open(id, lift, 0);
       for (const b of HOUSE.uBody.value) b.w = 0;
       env.dispose();
+      steel?.dispose();
       shadow.dispose();
       for (const [u, v] of keep) u.value = v;
       scene.clear();

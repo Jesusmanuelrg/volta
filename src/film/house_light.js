@@ -35,12 +35,13 @@ const swap = (s, a, b) => {
   return s.replace(a, () => b);
 };
 
+const SOURCE = new WeakMap();
 /** The light of one storey as uniforms for materials of three.js: the light in the air of its bake, daylight, lamps, sun and sky of the hour. `at(id)` moves it to another storey. */
 export class RoomLight {
   constructor(house, id, sky) {
     this.house = house;
     const v = value => ({ value });
-    this.u = { hAir: v(null), hGrid: v([new THREE.Vector4(), new THREE.Vector4()]), hHigh: v(new THREE.Vector4()), hGain: v(new THREE.Vector2()), hMost: v(house.head.most), hLamp: HOUSE.uLamp, hDay: HOUSE.uDay, hShade: HOUSE.tShade, hShadeAt: HOUSE.uShade, hShadeOn: HOUSE.uShadeOn, hShine: v(1), hSky: sky };
+    this.u = { hAir: v(null), hGrid: v([new THREE.Vector4(), new THREE.Vector4()]), hHigh: v(new THREE.Vector4()), hGain: v(new THREE.Vector2()), hMost: v(house.head.most), hLamp: HOUSE.uLamp, hDay: HOUSE.uDay, hShade: v(house.shade), hShadeAt: HOUSE.uShade, hShadeOn: HOUSE.uShadeOn, hShine: v(1), hSky: sky };
     this.at(id);
   }
   at(id) {
@@ -56,9 +57,10 @@ export class RoomLight {
     return this;
   }
   /** A copy of a material of three.js that stands in this light; anything else comes back as it is. */
-  lit(m) {
-    if (!m.isMeshStandardMaterial) return m;
-    const q = m.clone(),
+  lit(from) {
+    if (!from.isMeshStandardMaterial) return from;
+    const m = SOURCE.get(from) ?? from,
+      q = m.clone(),
       was = m.onBeforeCompile,
       key = m.customProgramCacheKey;
     for (const k of ['uniforms', 'landKind']) if (m[k] !== undefined) q[k] = m[k];
@@ -69,6 +71,7 @@ export class RoomLight {
       s.fragmentShader = swap(swap(walled(f), 'void main() {', `${ROOM}\nvoid main() {`), '#include <lights_fragment_maps>', MAPS);
     };
     q.customProgramCacheKey = () => key.call(m) + '-house';
+    SOURCE.set(q, m);
     return q;
   }
   /** Puts everything under a root into this light; the answer brings back the materials it had. */
@@ -138,5 +141,55 @@ export class Contact extends THREE.InstancedMesh {
   }
   done() {
     this.instanceMatrix.needsUpdate = this.instanceColor.needsUpdate = true;
+  }
+}
+
+const CASTS = 5;
+/** The shadows of people and things in the sun of the house. The game's picture of the sun holds the empty house; here it is laid down first and whoever moves is drawn into a copy of it at every moment, so floors, stairs and tables all take their shadow. They themselves read the picture without them: their own folds come from the finer shadow of three.js. */
+export class Shadows {
+  constructor(renderer, size = 4096) {
+    this.r = renderer;
+    const target = () => new THREE.WebGLRenderTarget(size, size, { format: THREE.RedFormat, depthTexture: new THREE.DepthTexture(size, size, THREE.FloatType) });
+    this.empty = target();
+    this.live = target();
+    this.size = size;
+    this.camera = new THREE.OrthographicCamera(-60, 60, 60, -60, 1, 260);
+    this.camera.layers.set(CASTS);
+  }
+  /** Everything under a root throws a shadow; lamps must be told too, or their materials would be built twice. */
+  add(root) {
+    root.traverse(o => o.layers.enable(CASTS));
+  }
+  /** The sun stands where daylight.js puts it. */
+  aim() {
+    const c = this.camera;
+    c.position.set(50, 5, 14).addScaledVector(HOUSE.uSun.value, 120);
+    c.lookAt(50, 5, 14);
+    c.updateMatrixWorld();
+    this.r.initRenderTarget(this.live);
+  }
+  draw(scene) {
+    if (HOUSE.uShadeOn.value < 0.5) return;
+    const { r, size } = this,
+      gl = r.getContext(),
+      of = t => r.properties.get(t).__webglFramebuffer,
+      was = r.getRenderTarget(),
+      auto = r.autoClear,
+      shadows = r.shadowMap.autoUpdate;
+    r.setRenderTarget(this.live);
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, of(this.empty));
+    gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, of(this.live));
+    gl.blitFramebuffer(0, 0, size, size, 0, 0, size, size, gl.DEPTH_BUFFER_BIT, gl.NEAREST);
+    r.state.reset();
+    r.setRenderTarget(this.live);
+    r.autoClear = r.shadowMap.autoUpdate = false;
+    try {
+      r.render(scene, this.camera);
+    } finally {
+      r.autoClear = auto;
+      r.shadowMap.autoUpdate = shadows;
+      r.setRenderTarget(was);
+    }
+    HOUSE.tShade.value = this.live.depthTexture;
   }
 }
