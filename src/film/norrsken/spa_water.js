@@ -39,7 +39,7 @@ const vec3 DIMS = vec3(.20, .125, .105);
 const vec3 HAZE = vec3(.088, .110, .120);
 /** What is left of a colour behind so many metres of water. */
 vec3 through(vec3 c, float l) { return c * exp(-DIMS * l) + HAZE * (1. - exp(-l * .34)); }
-vec3 bathed(vec3 c, vec3 p) { float d = uWater - p.y; if (d < 0.) return c; float k = net(p.xz * 1.55 + p.y * vec2(.55, .35), uTime * .9), up = smoothstep(0., .18, d), lies = mix(.35, 1., smoothstep(.06, .02, p.y - uFloor)); return c * mix(1., mix(1., .74 + 1.6 * k, lies), up); }
+vec3 bathed(vec3 c, vec3 p, float strong) { float d = uWater - p.y; if (d < 0.) return c; float k = net(p.xz * 1.55 + p.y * vec2(.55, .35), uTime * .9), up = smoothstep(0., .18, d), lies = mix(.35, 1., smoothstep(.06, .02, p.y - uFloor)); return c * mix(1., mix(1., .74 + 1.6 * k, lies * strong), up); }
 /** More of the room than the picture shows is there, for the water bends the look down. */
 vec2 wide(vec2 u) { return clamp((u - .5) / uWide + .5, .002, .998); }
 vec4 room(vec2 u) { u = wide(u); return vec4(texture2D(tRoom, u).rgb, texture2D(tDeep, u).r); }
@@ -64,20 +64,20 @@ vec3 look(vec2 u) {
     if (hit) {
       l = s; vec3 n = slope(S.xz, s), out_ = refract(d, -n, 1.333); float f = 1.; vec3 above = vec3(0.);
       if (dot(out_, out_) > .5) { float cs = dot(out_, n); f = .02 + .98 * pow(1. - clamp(cs, 0., 1.), 4.); above = textureCube(tAbove, out_).rgb * 1.25; }
-      vec3 at, m = mirror(S, n, d, at); c = mix(above, through(bathed(m, at), length(at - S)), f);
-    } else { vec2 w = (vec2(fb(u * 5. + uTime * .5), fb(u * 5. + 4. - uTime * .5)) - .5) * .006 * smoothstep(.2, 2., L); q = room(u + w); c = bathed(q.rgb, P); }
+      vec3 at, m = mirror(S, n, d, at); c = mix(above, through(bathed(m, at, 1.), length(at - S)), f);
+    } else { vec2 w = (vec2(fb(u * 5. + uTime * .5), fb(u * 5. + 4. - uTime * .5)) - .5) * .006 * smoothstep(.2, 2., L); q = room(u + w); c = bathed(q.rgb, P, 1.); }
     c = through(c, l) + vec3(.62, .80, .86) * beams(from, d, l) * .055;
     if (uAir > .004) {
       vec2 a = (u - .5) * uAspect, e = vec2(-.008, .030); float t = uPlunged, here = cloud(a), k = smoothstep(.74 - uAir * .62, .86 - uAir * .56, here), lit = clamp(.62 + (here - cloud(a + e)) * 4.2, .20, 1.15);
       vec2 f = fizz(a * (1. + t * .7), 9., t * 2.4), g = fizz(a * (1. + t * .5) + 4., 21., t * 5.), m = fizz(a + 9., 47., t * 9.); float rim = f.x * .9 + g.x * .7 + m.x * .5, body = max(f.y * .30, max(g.y * .20, m.y * .12));
-      vec3 white = vec3(.88, .97, 1.) * (lit * (1. - body) + rim * .62); c = mix(c, white * 1.6, k * min(1., uAir * 2.6)); c += vec3(.80, .94, 1.) * (f.x + g.x * .7) * (1. - k) * min(1., uAir * 2.4) * .55;
+      vec3 white = vec3(.88, .97, 1.) * (lit * (1. - body) + rim * .62); c = mix(c, white * 1.6, k * min(1., uAir * 2.6)); c += vec3(.80, .94, 1.) * (f.x + g.x * .7) * (1. - k) * min(1., uAir * uAir * 1.6) * .55;
     }
     return c;
   }
   if (!hit) return q.rgb;
   vec3 n = slope(S.xz, s), in_ = refract(d, n, 1. / 1.333); float deep = min((L - uLens - s), (uWater - uFloor) / max(-in_.y, .2)); vec2 at = seen(uView, S + in_ * deep); vec4 r = room(at); vec3 B = place(uBack, (wide(at) - .5) * uWide + .5, r.a);
   if (B.y > uWater + .01) { r = q; B = P; }
-  vec3 c = through(bathed(r.rgb, B), length(B - S)); float f = .02 + .98 * pow(1. - clamp(-dot(d, n), 0., 1.), 5.); vec3 m; return mix(c, mirror(S, n, d, m), f);
+  vec3 c = through(bathed(r.rgb, B, .55), length(B - S)); float f = .02 + .98 * pow(1. - clamp(-dot(d, n), 0., 1.), 5.); vec3 m; return mix(c, mirror(S, n, d, m), f);
 }
 
 float soft(vec2 p) { return ns(p) * .7 + ns(p * 2.1 + 5.3) * .3; }
@@ -95,9 +95,9 @@ void main() {
 
 const BUBBLES = {
   vertex: /* glsl */ `
-attribute vec4 aAt, aHow; uniform float uTime, uWater, uFloor; uniform vec3 uPlunge; varying vec2 vQ; varying float vFar, vShow; varying vec3 vP;
+attribute vec4 aAt, aHow; uniform float uPlunged, uWater, uFloor; uniform vec3 uPlunge; varying vec2 vQ; varying float vFar, vShow; varying vec3 vP;
 void main() {
-  float born = aHow.x, size = aHow.y, seed = aHow.z, stir = aHow.w, t = uTime - born; float up = .16 + .20 * smoothstep(.0, .007, size); vec3 p = aAt.xyz; float gone = (1. - exp(-5.5 * max(t, 0.))) / 5.5;
+  float born = aHow.x, size = aHow.y, seed = aHow.z, stir = aHow.w, t = uPlunged - born; float up = .16 + .20 * smoothstep(.0, .007, size); vec3 p = aAt.xyz; float gone = (1. - exp(-5.5 * max(t, 0.))) / 5.5;
   p += (aAt.xyz - uPlunge) * gone * stir * 2.2; p.y -= gone * stir * 1.3; p.y += up * max(t, 0.) - up * gone * step(.01, stir); float w = t * (7. + 5. * fract(seed * 7.)) + seed * 40.; p.xz += vec2(sin(w), cos(w * .83)) * (.004 + size * .9);
   vShow = step(0., t) * smoothstep(0., .05, t + stir) * smoothstep(-.004, -.02, p.y - uWater) * smoothstep(-.01, .02, p.y - uFloor);
   vec4 v = viewMatrix * vec4(p, 1.); vQ = position.xy; vFar = length(v.xyz); vP = p; float flat_ = 1. + .22 * sin(w * 1.7) * smoothstep(.002, .008, size); v.xy += position.xy * size * vec2(flat_, 1. / flat_); vShow *= smoothstep(.07, .13, vFar); gl_Position = projectionMatrix * v;
@@ -120,13 +120,13 @@ function bubbles(from, breath) {
     const a = r(i, 1) * Math.PI * 2,
       d = 0.05 + 1.15 * r(i, 2) ** 1.2;
     at.push(from.x + Math.cos(a) * d, from.y - 0.02 - 0.62 * r(i, 3) ** 1.5, from.z + Math.sin(a) * d, 0);
-    how.push(-0.3, 0.0016 + 0.0200 * r(i, 4) ** 4, r(i, 5), 0.35 + 0.65 * r(i, 6));
+    how.push(-0.3, 0.0015 + 0.0150 * r(i, 4) ** 4.5, r(i, 5), 0.35 + 0.65 * r(i, 6));
   }
   breath.forEach(([t, x, y, z, n = 26], b) => {
     for (let i = 0; i < n; i++) {
       const k = b * 100 + i;
       at.push(x + (r(k, 11) - 0.5) * 0.05, y + (r(k, 12) - 0.5) * 0.03, z + (r(k, 13) - 0.5) * 0.05, 0);
-      how.push(t + 0.28 * r(k, 14), 0.0014 + 0.0085 * r(k, 15) ** 2.4, r(k, 16), 0);
+      how.push(t + 0.28 * r(k, 14), 0.0012 + 0.0062 * r(k, 15) ** 3, r(k, 16), 0);
     }
   });
   const g = new THREE.InstancedBufferGeometry();
@@ -138,7 +138,7 @@ function bubbles(from, breath) {
   return g;
 }
 
-/** Lays the water over the pictures between two seconds. o: { from, to: seconds in which the lens is near the pool, eye: t => the place of the lens, plunge: second and place where it goes in, rise: second and place where it comes out, breath }. */
+/** Lays the water over the pictures between two seconds. o: { from, to: seconds in which the lens is near the pool, plunge: second and place where it goes in, rise: second and place where it comes out, breath }. */
 export function water({ L, scene, house, room }, o) {
   const r = L.renderer,
     glass = house.levels.get(-1).group.children.find(m => m.name === 'glass'),
@@ -157,7 +157,7 @@ export function water({ L, scene, house, room }, o) {
   const uniforms = {
       tRoom: v(straight.texture), tDeep: v(straight.depthTexture), tMirror: v(mirrored.texture), tMirrorDeep: v(mirrored.depthTexture), tAbove: v(above.texture),
       uBack: v(new THREE.Matrix4()), uView: v(new THREE.Matrix4()), uMirrorBack: v(new THREE.Matrix4()), uMirrorView: v(new THREE.Matrix4()),
-      uEye: v(V()), uPlunge: v(V(...o.plunge.at)), uRise: v(V(...o.rise.at)), uBeds: v(POOL.beds.map(b => new THREE.Vector4(...b))), uAspect: v(new THREE.Vector2(16 / 9, 1)), uWide: v(new THREE.Vector2(1.15, 2)),
+      uEye: v(V()), uPlunge: v(V(...o.plunge.at)), uRise: v(V(...o.rise.at)), uBeds: v(POOL.beds.map(b => new THREE.Vector4(...b))), uAspect: v(new THREE.Vector2(16 / 9, 1)), uWide: v(new THREE.Vector2(1.15, 2.7)),
       uTime: v(0), uWater: v(POOL.water), uFloor: v(POOL.floor), uLens: v(0.07), uPlunged: v(0), uRisen: v(-1), uAir: v(0),
     },
     plane = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)),
@@ -230,7 +230,8 @@ export function water({ L, scene, house, room }, o) {
       w = to?.width ?? size.x,
       h = to?.height ?? size.y;
     if (mirrored.width !== w || mirrored.height !== h) {
-      straight.setSize(Math.ceil(w * wide.x), Math.ceil(h * wide.y));
+      straight.samples = mirrored.samples = w > 2000 ? 0 : 4;
+      straight.setSize(Math.ceil(w * wide.x), Math.ceil(h * wide.y * 0.8));
       mirrored.setSize(w, h);
     }
     const eye = V().setFromMatrixPosition(camera.matrixWorld);
@@ -272,13 +273,11 @@ export function water({ L, scene, house, room }, o) {
           cube.update(r, scene);
         });
       }
-      const y = o.eye(t)[1];
       uniforms.uTime.value = t + 3;
       uniforms.uPlunged.value = t - o.plunge.t;
       uniforms.uRisen.value = t - o.rise.t;
       uniforms.uAir.value = Math.exp(-Math.max(0, t - o.plunge.t) * 5.2) * 1.05;
-      foam.material.uniforms = uniforms;
-      foam.visible = y < POOL.water + 0.05;
+      foam.visible = c.position.y < POOL.water - 0.02;
     },
     free() {
       L.camera.layers.mask = layers;

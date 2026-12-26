@@ -136,6 +136,11 @@ const W = 0.0665,
   H = 0.1375;
 /** The face of the phone: the hour of the house in the dark, and the message as the game puts one on the screen. */
 function message(c, w, h) {
+  c.fillStyle = '#050608';
+  c.fillRect(0, 0, w, h);
+  c.beginPath();
+  c.roundRect(w * 0.012, w * 0.012, w * 0.976, h - w * 0.024, w * 0.12);
+  c.clip();
   const night = c.createLinearGradient(0, 0, 0, h);
   night.addColorStop(0, '#1b2740');
   night.addColorStop(1, '#0b1020');
@@ -143,12 +148,12 @@ function message(c, w, h) {
   c.fillRect(0, 0, w, h);
   c.textAlign = 'center';
   c.textBaseline = 'alphabetic';
-  c.fillStyle = '#173569';
+  c.fillStyle = '#142f60';
   c.fillRect(w * 0.045, h * 0.24, w * 0.91, h * 0.5);
   c.fillStyle = '#ffffff';
   c.font = `600 ${w * 0.135}px Cabin, sans-serif`;
   c.fillText('Reception:', w / 2, h * 0.335);
-  c.font = `700 ${w * 0.215}px Cabin, sans-serif`;
+  c.font = `700 ${w * 0.198}px Cabin, sans-serif`;
   c.fillText('144 mugs', w / 2, h * 0.485);
   c.fillText('for you.', w / 2, h * 0.61);
 }
