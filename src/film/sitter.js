@@ -1,15 +1,17 @@
 import * as THREE from 'three';
 import { actor } from '../people/head/motion.js';
 import { Resident } from './resident.js';
+import { lids } from './lids.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), SIDES = ['L', 'R'];
 
 /** A person of the library at a table, close to the lens, whose hands can lie on things. Everything of Resident, and:
  * lang and phrases of a line: its language, and [[from, to, words], ...] when it is spoken with pauses or not as it is written ("one hundred and forty four"): seconds from its start;
- * blink: seconds, at least 1.9 apart, or the later one falls out;
+ * lids: 1 when the closed eyes of this person show stripes (lids.js); blink: seconds, at least 1.9 apart, or the later one falls out;
  * reach: { L, R }: functions of time -> [how far 0..1, place in the world, part of the hand that is to be there: 'wrist', 'palm' (where a hand holds things), 'tip' (of the index) or 'tips' (between index and ring finger)].
  * thumbs: { L, R }: functions of time -> [yaw, pitch, roll] of the thumb from its rest, as bend() of a head takes them.
  * An arm of the score without `on` keeps that place exactly, one with `on` is drawn to the table. */
 export class Sitter extends Resident {
+  async load(renderer) { await super.load(renderer); if (this.q.lids) lids(this.one.h); return this; }
   /** spot: (who or place, t) -> a point of the world; a point with `face: true` is somebody's face, and the eyes wander over it. */
   set(t, spot) {
     const { drive } = this.one, { q } = this, about = { seat: q.sit, table: q.sit ? .74 : 0, seed: q.seed };

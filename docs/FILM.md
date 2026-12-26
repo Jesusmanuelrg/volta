@@ -162,6 +162,18 @@ The pictures behind the game's first screen, one for each way to go: `key_bike`,
 
 `tools/keyart.mjs` lays a graduated filter over the logo's side (`SHADE`), takes specks out of the sky's photograph (`SPECKS`) and writes png, two sizes of webp and a tiny one in base64. `src/film/keyart.js` holds what the pages build: `sunglow`, `motes`, `lamp`, `birds`, `terraces`, `plumes` for the pigeon, and `strike`, which reads `lead.pose` (face, head, chest, hands of Rosie). `lead.gust` and `sway` blow her hair; `lead.walk` with `from: 99` has her on foot. A shot's `halation`, `grain` and `stars` (0 to 1) turn down the red glow of film, its grain and the drawn stars; `sun` may also carry any other field of an hour, such as `hor` or `pg`.
 
+## The film for Norrsken: the interview
+
+`CUT=norrsken`, page `src/film/norrsken/12_interview.js`, set `remotely` (`src/film/remotely.js`): the game's own meeting room (`office()` of `src/play/interview/office.js` with the `look` of the company), its table cleared, the corner behind the visitor dressed, the lamps set for each face as the game sets them.
+
+- **Who.** `REAL` at the top of the page: `false` shows the invented people of the public game (`marc` as Lluc, `bm5b` as Iu), `true` the heads of the private build. Names of the subtitles stand in the page and in the table.
+- **People at a table, close: `Sitter`** (`src/film/sitter.js`), a `Resident` whose hands lie on things: `reach: { R: t => [how far, place, 'palm' | 'tip' | 'tips' | 'wrist'] }` moves the arm until that part of the hand is there. An arm reaches about .5 m from the shoulder; beyond that the body has to lean (`do: 'overTheTable'`). `phrases` lay the lips along a recording with pauses. Blinks stand at least 1.9 s apart and never on a cut; `lids: 1` (`src/film/lids.js`) gives Rosie smooth lids when her eyes shut.
+- **Cameras.** `lit: { face, key, rim, fill, sky, sun, wide }` sets the lamps for one cut, `without: ['rosie']` takes away whoever sits where the lens stands. Cuts fall on thirtieths of a second; words must end on the same grid.
+- **Words.** `src/film/dialogue.js` draws subtitles (`line`), the list with its cursor (`choice`) and the letters (`mission`) as `src/play/interview/ui.js` draws them now.
+- **Things.** `src/film/mug.js`: `await mug({ coffee })` for a close view (11,000 triangles), `await mugs([[x, y, z, yaw, tilt], ...], { coffee })` for many in one draw call (500 each). Origin under the foot, handle at +x, print on both sides. `src/film/ticket.js`: the kitchen ticket, read from +z.
+- **Voices.** `CUT=norrsken uv run --with numpy tools/film/mouths.py` cuts the game's recordings (`clip`, `keep` in the table) into `work/film-norrsken/voices/<id>.wav` of the main folder and measures them for the lips.
+- **Shade in a lens blur.** `finish.sliver` counts the slivers of a frame, so that the grain of the shade differs in each and vanishes in their sum.
+
 ## Credits
 
 - Heads: "Male_Adult_03" (Santa), "Female_Child_01" (the girl), "Female_Adult_02" (her grandmother), "Female_Adult_05" (Marta), "Medical_Male_01" (Oriol), "Business_Male_02", "Female_Adult_09", "Female_Adult_11", "Male_Adult_08" (the commuters), Microsoft Rocketbox avatar library, MIT licence (`docs/licences/rocketbox-MIT.txt`).

@@ -33,7 +33,7 @@ export default {
         mood: [[-1, 'listening', .5], [WHO + .9, 'oneBrow', .35, .4], [NIGHT + 1.5, 'noComment', .5, .4], [IN - .3, 'heldSmile', .35, .4], [IN + .45, 'politeSmile', .7, .5]],
         do: [[-1, 'upright'], [WAIT, 'attentive', .8], [NIGHT + 1.6, 'upright'], [IN - .10, 'smallNod', .9], [IN + .3, 'attentive']], arms: [[-9, ['tableCalm', 'folded'], 'both', { from: 2 }]],
         blink: [1.1, 3.4, WAIT + .8, NIGHT - .6, BUG + .25, IN + .75] },
-      rosie: { voice: 'you', energy: 1.05,
+      rosie: { voice: 'you', energy: 1.05, lids: 1,
         look: [[0, 'ticket'], [1.3, 'lluc'], [SLIP, 'ticket'], [WHO - .45, 'lluc'], [NIGHT + .5, 'lluc'], [IN - .1, 'iu'], [MUG, 'mug'], [CALL - .9, 'lluc'], [HERE + 3.98, 'ticket'], [HERE + 4.42, 'lluc'], [HERE + 4.92, 'mug']],
         mood: [[-1, 'listening', .4], [WHO - .5, 'thinking', .28, .3], [WHO + .1, 'listening', .15, .3], [WHO + 1.5, 'didYouSee', .3, .4], [IN + .4, 'smile', .5], [CALL - 1, 'smile', .85, .5], [HERE + 3.80, { smile: .45, didYouSee: .6 }, 1, .45], [HERE + 4.45, { politeSmile: .35, worry: .40 }, 1, .35], [HERE + 4.95, { noComment: .65, worry: .50 }, 1, .25]],
         do: [[-1, 'upright'], [WHO - .4, 'attentive', 1.1], [WHO + .2, 'chinUp', .3], [CALL - 1, 'upright'], [HERE + 4.40, 'headTilt', .5, .5]], arms: [[-9, 'lap'], [CALL - 1, 'warm', 'both', { seconds: .1 }]],
