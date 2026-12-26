@@ -38,7 +38,7 @@ class Film:
         a, b = t.start('sea'), t.end('sagrada')
         self.bed('air', lambda d: sea(d) * (1 - .8 * ease(np.linspace(-1.2, 1.4, int(round(d * 48000))))), a, t.end('batllo'), 1.0, .03)
         self.bed('air', lambda d: wind(d, .5, .25), a, t.start('inside'), .8)
-        self.desk.put('air', gull(1), t.cue('sea', 'gull'), 1.5, -.5)
+        self.desk.put('air', gull(1), t.cue('sea', 'gull'), 1.5, -.5, -.035)
         self.desk.put('air', gull(0), t.start('sea') + 2.2, .7, .5)
         for shot in ('batllo', 'guell', 'pedrera', 'sagrada'):
             self.desk.put('air', whoosh(.55, .8), t.start(shot) - .4, .6)
@@ -80,7 +80,7 @@ class Film:
         n = there.shape[1]
         self.desk.put('lobby', there * ease(np.arange(n) / 9600) * (1 - ease((np.arange(n) / 48000 - (b - hall) * self.B + .12) / .30)), hall, 1.0)
         self.desk.put('lobby', cup(95, .8), hall + .35, .8, .5)
-        self.desk.put('lobby', steps(.9, 1.9, .5), hall + .1, .5, -.5)
+        self.desk.put('lobby', steps(.9, 1.9, .6), hall, .9, -.5)
 
     def card(self):
         """Nobody breathes: only the arm, and then the glass."""
@@ -153,8 +153,8 @@ class Film:
         self.desk.put('roof', roar(2.1, 1), cheer, 1.7)
         self.desk.put('roof', applause(3.0, .6, 40), cheer + .4, .6)
         self.desk.put('roof', whistle(.6), cheer + .6, .5, -.5)
-        for k in range(22):
-            self.desk.put('air', clink(float(R.choice([81, 86, 88, 90, 93])), .7), cheer, .35 if k else .9, R.uniform(-.8, .8), 0 if not k else abs(R.normal(0, .40)))
+        for k in range(13):
+            self.desk.put('air', clink(float(R.choice([69, 74, 76, 78])), .7), cheer, .30 if k else 1.0, R.uniform(-.8, .8), 0 if not k else abs(R.normal(0, .35)))
         self.bed('air', lambda d: swifts(d, .9, 6), a, t.cue('end', 'name'), 1.4, .3)
         self.desk.put('air', whoosh(1.4, .9, 1), up - .2, .8)
         self.bed('air', lambda d: wind(d, lambda u: .2 + .35 * np.sin(np.pi * u), .2), up, t.cue('end', 'under'), .8, .4)

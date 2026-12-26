@@ -7,7 +7,7 @@ from score2_band import clap, drum, plate, timpani
 from score2_city import snap
 from score3_band import choir, deep, nylon, pad, rhodes, rubber, skin, wooden
 from score3_groove import ANSWER, House
-from score3_house import GATE, arrive, beep, cup, grind, knock, printer, steam, tray, tread
+from score3_house import arrive, cup, grind, knock, printer, steam, tray, tread
 
 SAY = ((0, 69, .60), (.75, 69, .60), (1.5, 71, .24), (1.75, 69, .62), (2.5, 66, .45), (3, 61, .45), (3.5, 64, .45))
 
@@ -76,7 +76,7 @@ class Beach(House):
 
     def enter(self, a, b):
         """The beep, and its echo in the hall finds the tempo by itself."""
-        self.gate(a, .8, 1.35)
+        self.gate(a, .8, 1.35, .15)
         self.gate(a + .75, .5)
         self.gate(a + 1.5, .6)
         self.desk.put('kick', deep(.8), a + 1, .8)
@@ -177,6 +177,7 @@ class Beach(House):
         for k, m in enumerate((61, 61, 64, 66)):
             self.hit('printer', printer(m, .10, .8), a + 3 + k / 4, 1, .5)
         self.desk.put('lift', arrive(81, .8), lift, 1, -.2)
+        self.desk.put('cymbals', plate(1.4, .7), lift, 1)
         self.desk.put('cymbals', plate(1.8, .6, swell=.9 * self.B), thin - 1, .7)
         rest = [n for n in tune if a + n[0] >= thin]
         self.sing(a, rest, .55)
@@ -188,17 +189,19 @@ class Beach(House):
     def calm(self, name, under, address, last):
         self.desk.put('cymbals', plate(3.0, .5), name, .6)
         self.desk.put('drums', timpani(50, .6), name, .5)
+        self.desk.put('kick', deep(.6), name, .7)
+        self.pluck(name, 74, .8)
         close = address
         for beat, notes, bass_, until, v in ((name, (62, 66, 69, 73, 76), 38, under, .7), (under, (59, 62, 66, 69, 74), 43, close, .55), (close, (57, 62, 66, 69, 76), 38, last - .6, .5)):
             for k, m in enumerate(notes):
-                self.desk.put('keysound', rhodes(m, (until - beat) * self.B, v), beat, 1, -.4 + .2 * k, k * .012)
+                self.desk.put('keysound', rhodes(m, (until - beat) * self.B, v), beat, 1, -.4 + .2 * k, k * .006)
             self.warm(beat, notes[:4], until - beat, v, rise=.06, fall=.5, dark=1500)
             self.hit('bass', rubber(bass_, .5, v), beat)
         for k, v, pan in ((50, .5, .3), (57, .45, .2), (69, .5, -.3), (74, .55, -.2), (86, .45, -.4)):
             self.bow(name, k, under - name, v, pan, attack=.03, release=.45, swell=lambda u: 1 - .4 * u)
         self.pluck(under + .5, 74, .5)
         self.pluck(close, 69, .5)
-        self.desk.put('beep', beep(GATE, .15, .8), last, 1.3)
+        self.gate(last, .8, 1.6, .15)
 
     def loop(self, a, beats):
         for half in range(int(beats // 2)):

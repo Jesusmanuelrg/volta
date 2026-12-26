@@ -143,7 +143,7 @@ def grand(table, desk, report):
     t = desk.tracks
     t['bones'], t['trumpets'], t['horns'] = shape(t['bones'], both(hp(45), bump(900, .8, 4), lp(3600, 1))), shape(t['trumpets'], OPEN), shape(t['horns'], HORN)
     t['high'], t['low'] = through(t['high'], body(275, 11)), through(t['low'], body(105, 12))
-    parts = balance(desk, dict(high=-17.5, low=-18.5, horns=-20, bones=-18, trumpets=-20, drums=-19, cymbals=-25, harp=-20, plucked=-22, organ=-15, choir=-16.5))
+    parts = balance(desk, dict(high=-17.5, low=-18.5, horns=-20, bones=-18, trumpets=-20, drums=-19, cymbals=-25, harp=-20, plucked=-22, organ=-15, choir=-15))
     if report:
         for name, x in parts.items():
             by_shot(name, x, table)
@@ -151,13 +151,13 @@ def grand(table, desk, report):
     B = table.beat
     temple = window(desk.clock, table.cue('inside', 'chord') * B, table.end('inside') * B, .004, .03)
     wet = ring(dry * (1 - temple), CONCERT) * .30 + ring(dry * temple, NAVE) * .75
-    tail = curve(desk.clock, [(table.end('inside') * B, 0), (table.end('pedrera') * B, -7), (table.cue('sagrada', 'cross') * B, -14)])
+    tail = curve(desk.clock, [(table.end('inside') * B, 0), (table.end('inside') * B + .12, -9), (table.end('pedrera') * B, -18), (table.cue('sagrada', 'cross') * B - .1, -24), (table.cue('sagrada', 'cross') * B, 0)])
     wet = wet * np.where(desk.clock > table.end('inside') * B, tail, 1)
-    return shape(dry * (1 - .25 * temple) + wet, both(hp(32), bump(300, .9, -1.5)))
+    return shape(dry * (1 - .25 * temple) + wet, both(hp(32), bump(300, .9, -1.5), bump(7500, 1.6, 5)))
 
 
-RUMBA = dict(guitar=-17.5, bass=-16.5, kick=-19.5, steps=-24, knock=-25, keys=-31, cups=-29, steam=-31, grinder=-30, palmes=-22, skins=-24, beep=-23, high=-17.5, low=-22, trumpets=-23, drops=-29, printer=-29, lift=-27, cymbals=-27, drums=-22)
-BEACH = dict(kick=-18.5, bass=-18, knock=-26, palmes=-25, steam=-28, keys=-31, cups=-29, skins=-24, grinder=-31, keysound=-20, chop=-24, lead=-19.5, wood=-24, pad=-24, beep=-24, high=-19, low=-23, drops=-29, printer=-30, steps=-25, lift=-27, cymbals=-28, drums=-22)
+RUMBA = dict(guitar=-15.5, bass=-15.5, kick=-18.5, steps=-23, knock=-24, keys=-29.5, cups=-29, steam=-30, grinder=-28.5, palmes=-20, skins=-22, beep=-23, high=-20.5, low=-24, trumpets=-24.5, drops=-29, printer=-29, lift=-27, cymbals=-27, drums=-22)
+BEACH = dict(kick=-16, bass=-15.5, knock=-25, palmes=-24, steam=-27, keys=-30, cups=-29, skins=-22, grinder=-30, keysound=-20.5, chop=-24, lead=-21, wood=-25.5, pad=-26, beep=-24, high=-23, low=-25, drops=-29, printer=-30, steps=-25, lift=-27, cymbals=-28, drums=-22)
 
 
 def rumba(desk, report=None):
@@ -167,7 +167,8 @@ def rumba(desk, report=None):
     for name, wood, seed in (('high', 275, 11), ('low', 105, 12)):
         if name in t:
             t[name] = through(t[name], body(wood, seed))
-    t['guitar'] = shape(t['guitar'], both(hp(85), bump(230, .7, -2.5), bump(3400, 1.1, 3.5)))
+    t['guitar'] = shape(t['guitar'], both(hp(85), bump(230, .7, -3), bump(3800, 1.2, 6)))
+    t['bass'] = shape(t['bass'], bump(850, .9, 4))
     parts = balance(desk, RUMBA)
     for name in report or ():
         if name in parts:
@@ -186,6 +187,7 @@ def beach(desk, report=None):
             t[name] = through(t[name], body(wood, seed))
     if 'lead' in t:
         t['lead'] = through(t['lead'], body(98, 31)) + t['lead'] * .3
+    t['bass'] = shape(t['bass'], bump(700, .9, 3))
     swing = np.sin(2 * np.pi * clock / (desk.beat * 1.5))
     t['keysound'] = shape(np.tanh(t['keysound'] * 1.3), both(hp(110), bump(1800, 1, 2), lp(5200, 1))) * np.stack([1 + .28 * swing, 1 - .28 * swing])
     parts = balance(desk, BEACH)
@@ -222,8 +224,8 @@ def sunk(player, mixer, table, clock):
     corner = 430 + 9000 * np.exp(-np.maximum(u, 0) * 11) + 90 * np.sin(2 * np.pi * .37 * u)
     x = np.stack([sweep(sweep(c, corner, .9, 0), corner * 1.3, .7, 0) for c in x])
     out = table.cue('spa', 'hum') * table.beat
-    x = x * curve(clock, [(at + .5, 0), (at + 1.2, -3), (out - 1.2, -8), (out - .30, -30), (out - .1, -80)]) * window(clock, at, out, .003, .05)
-    return settle(x, -20.5) + ring(settle(x, -20.5), POOL) * .35
+    x = settle(x * curve(clock, [(at + .35, 0), (at + 1.1, -6), (out - 1.2, -11), (out - .30, -30), (out - .1, -80)]) * window(clock, at, out, .003, .05), -22.5)
+    return x + ring(x, POOL) * .45
 
 
 def warmth(table, desk):
@@ -231,11 +233,11 @@ def warmth(table, desk):
     fresh(27)
     B = table.beat
     a, turn, hum = table.cue('spa', 'under'), table.cue('spa', 'splash') + 4, table.cue('spa', 'hum')
-    for start, end, notes in ((a, turn, (50, 57, 62, 66, 69, 76)), (turn, hum - .4, (43, 55, 59, 62, 66, 69))):
+    for start, end, notes in ((a, turn, (50, 57, 62, 66, 69, 76)), (turn, hum - .4, (43, 50, 55, 59, 62, 69))):
         d = (end - start) * B
         desk.put('pad', pad(notes, d, .8, dark=760, rise=.9 if start == a else .5, fall=.9), start)
         desk.put('choir', choir(notes[1:], d, .7, 'oo', singers=4, rise=.9 if start == a else .5, fall=.9), start)
-    x = settle(desk.track('pad'), -24) + settle(desk.track('choir'), -25)
+    x = settle(desk.track('pad'), -22) + settle(desk.track('choir'), -21.5)
     return x + ring(x, POOL) * .30
 
 
@@ -248,8 +250,8 @@ def scenes(table, cast, desk):
     return t['air'] + sum(t[k] * (.6 if k != 'pool' else .35) + ring(t[k], room) * wet for k, room, wet in rooms if k in t)
 
 
-MUSIC = dict(sea=(-27, -19), batllo=-16.5, guell=-15.5, inside=-11.5, pedrera=-13, sagrada=(-14, -9.5), zoom=(-15, -12), door=-60, card=-21, fika=-21, up=-13, interview=-24, spa=-22, mugs=-33, roof=-10.5, end=(-14, -26))
-NOISES = dict(sea=-20, batllo=-27, guell=-28, inside=-36, pedrera=-27, sagrada=-25, zoom=-16, door=-22, card=-28, fika=-27, up=-27, interview=-33, spa=-19, mugs=-27, roof=-18, end=-29)
+MUSIC = dict(sea=(-27, -19), batllo=-16.5, guell=-15.5, inside=-11.5, pedrera=-13, sagrada=(-14, -9.5), zoom=(-15, -12), door=-60, card=-21, fika=-21, up=-13, interview=-22.5, spa=-21.5, mugs=-33, roof=-10.5, end=(-14.5, -19.5))
+NOISES = dict(sea=-20, batllo=-27, guell=-28, inside=-36, pedrera=-27, sagrada=-25, zoom=-16, door=-22, card=-28, fika=-27, up=-27, interview=-33, spa=-19, mugs=-27, roof=-18, end=(-28, -36))
 
 
 def main():
@@ -279,7 +281,7 @@ def main():
         groove = mixer(desk, sorted(desk.tracks) if report else None)
         groove = swallow(groove, clock, [(max(cast.talk['n2'][1] + .03, 0), table.cue('interview', 'hired') * B), (table.start('mugs') * B, (table.start('roof') - .5) * B - .02)])
         music = swallow(morning * window(clock, 0, table.start('door') * B, .01, .01), clock, [silence]) + groove + pads + sunk(player, mixer, table, clock)
-        music = aside(to_loudness(music, clock, table, MUSIC), -4, -9)
+        music = aside(to_loudness(music, clock, table, MUSIC), -3, -11)
         stems = {k: (x * out)[:, :n] for k, x in dict(music=music, noises=air, voices=voices).items()}
         if report:
             for k, x in stems.items():

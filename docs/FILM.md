@@ -153,6 +153,18 @@ writes `work/film/score.wav`, `score.png` (spectrogram, loudness) and `score-scr
 - The film opens with the band over the sea. Inside the temple one chord takes the place of the band. `eyes` is nearly silent: train, a heart that misses a beat, her breath, a small laugh. `snap` has the crack of the fingers and a run of small bells.
 - The lines and their times go to `work/film2/voices.json`. Recordings go to `work/film2/voices/<id>.wav`; stand-ins lie in `robot/`. "Qui és?" is a stand-in, made with `uv run --with numpy,praat-parselmouth tools/film/mouths.py`.
 
+## The film for Norrsken: its sound
+
+    uv run --with numpy,scipy,numba,pillow tools/score3.py                               both versions, with stems
+    uv run --with numpy,scipy,numba,pillow,mlx-whisper tools/score3_check.py hear        loudness, cues, clearness of the words, a chart
+
+writes `score.wav` (A, a rumba) and `score-b.wav` (B, the house plays house) to `work/film/norrsken`; `CUT=norrsken node tools/film.mjs` joins `score.wav` to the picture. `tools/norrsken.cut.json` is the only table: move a cue and music, noises and voices follow.
+
+- The beep of the NFC gate (A6, 1760 Hz) is the first note of the tune. The long note over the sea is the same A; the fall to the front door aims at it and stops one step before; the phone in the spa hums it an octave lower; it has the last word.
+- `score3_morning.py`: sea to zoom. `score3_groove.py`: tune, house instruments, version A. `score3_beach.py`: version B. `score3_film.py`: noises by shot. `score3_house.py`, `score3_band.py`: instruments. `score3_desk.py`: table and mixer.
+- The interview bass hums the tune and stops at the end of line `n2`, wherever that ends in the recording. Under the water the groove runs at half speed, so it stays in key, an octave down.
+- Voices come from `work/film-norrsken/voices/<id>.wav` of the main folder. A missing line falls back to the recording named in the table, then to a stand-in; `voices.json` says which.
+
 ## Key art
 
 The pictures behind the game's first screen, one for each way to go: `key_bike`, `key_pigeon`, `key_walk` (the platform) and `key_street` (the hill at blue hour). They are pages like any other but stand in `KEYART` in `src/film/shots/index.js`, not in the cut: `still` finds them, length, score and tests do not.

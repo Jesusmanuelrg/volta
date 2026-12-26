@@ -70,9 +70,6 @@ class Desk:
         sound[..., -k:] *= ease(np.arange(k) / k)[::-1]
         self.put(name, sound, beat, gain, pan)
 
-    def seconds_of(self, beat):
-        return beat * self.beat
-
 
 def window(clock, a, b, rise=.02, fall=.02):
     """1 between the seconds a and b, 0 elsewhere; it opens before a and closes after b."""
@@ -177,8 +174,8 @@ def limit(x, top):
     return x * (1 - np.interp(np.arange(m), np.arange(len(out)) * k + k / 2, out))
 
 
-def master(mix, path, lufs=-14.0, top=-1.6):
-    """Brings the mix to its loudness and writes it. Returns (loudness, true peak, range) and the gain that was used."""
+def master(mix, path, lufs=-14.0, top=-2.5):
+    """Brings the mix to its loudness and writes it; `top` leaves room for what mp3 and AAC add to the peaks. Returns (loudness, true peak, range) and the gain that was used."""
     loud = np.sort(np.abs(mix).max(0))[int(mix.shape[1] * .9995)]
     bent = np.tanh(mix / loud * 1.05) / np.tanh(1.05)
     gain = .6

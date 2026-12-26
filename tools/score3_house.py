@@ -43,8 +43,8 @@ def revolving(d, v=.6):
     speed = ease(u / .22) * (1 - .55 * ease((u - .62) / .38))
     turn = np.cumsum(speed) / SR * 1.9
     wing = .28 + .72 * np.abs(np.sin(np.pi * turn)) ** 1.6
-    brush = np.stack([sweep(hiss(n), 700 + 2300 * wing * speed, .8, 1) for _ in (0, 1)]) * wing * speed * .62
-    air = shape(wide(n), both(hp(55), lp(330))) * wing * speed * .85
+    brush = np.stack([sweep(hiss(n), 700 + 2300 * wing * speed, .8, 1) for _ in (0, 1)]) * wing * speed * .95
+    air = shape(wide(n), both(hp(70), lp(420))) * wing * speed * .50
     drum = shape(_bow(31 + 26 * speed, hiss(n)), both(hp(60), lp(420))) * speed * .10
     side = np.sin(2 * np.pi * turn * .5) * .5
     return (brush + air + drum) * np.stack([1 - side, 1 + side]) * v * (1 - ease((u - .93) / .07))

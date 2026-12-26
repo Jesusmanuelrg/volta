@@ -39,8 +39,8 @@ class House:
             if table[step]:
                 play(beat, table[step], step)
 
-    def gate(self, beat, v=.6, gain=1.0):
-        self.desk.put('beep', beep(GATE, .11, v), beat, gain)
+    def gate(self, beat, v=.6, gain=1.0, d=.11):
+        self.desk.put('beep', beep(GATE, d, v), beat, gain)
 
     def finish(self):
         """Lays the guitars down when all is written."""
@@ -83,7 +83,7 @@ class Rumba(House):
 
     CHANGES = (('D', 38, 45), ('B7', 35, 42), ('Em', 40, 47), ('A7', 33, 40))
     WATER = dict(D=(86, 90, 93, 98), B7=(87, 90, 93, 99), Em=(88, 91, 95, 98), A7=(85, 88, 91, 97))
-    HIGH = dict(D=(57, 62, 66, 69), B7=(57, 63, 66, 71), Em=(59, 64, 67, 71), A7=(57, 61, 64, 67), G=(59, 62, 67, 71), Gs=(59, 62, 65, 68))
+    BARRE = dict(D=(50, 57, 62, 66, 69), B7=(47, 54, 57, 63, 66), Em=(52, 59, 64, 67, 71), A7=(45, 52, 55, 61, 64, 69), G=(43, 50, 55, 59, 62, 67), Gs=(44, 50, 53, 59, 65))
 
     def harmony(self, beat, phase):
         return self.CHANGES[int((beat - phase + 1e-6) // 2) % 4]
@@ -104,7 +104,7 @@ class Rumba(House):
                 left.strum(chord, at, f, up=step in (1, 2, 5, 7), ring=short if step in (3, 6) else short * .35)
 
         def second(beat, g, step):
-            at, chord, f = self.when(beat), self.HIGH[chord_at(beat)], v * g
+            at, chord, f = self.when(beat), self.BARRE[chord_at(beat)], v * g
             if step in (4, 12):
                 right.cover(at, f)
             else:
@@ -148,7 +148,7 @@ class Rumba(House):
 
     def enter(self, a, b):
         """The first beep alone. The second gets an answer from the desk, the third from the hands, then the door of the cafe is open."""
-        self.gate(a, .8, 1.35)
+        self.gate(a, .8, 1.35, .15)
         self.gate(a + .75, .6)
         self.hit('keys', spacebar(.7), a + .75, 1, .2)
         self.hit('steps', tread(.6), a + .75, .8)
@@ -219,8 +219,8 @@ class Rumba(House):
     def hired(self, a, mug, joke, splash):
         """You are in: the band is back, small, stops before the last words, and holds its breath over the water."""
         bar = np.ceil(a)
-        self.guitars['left'].strum(CHORDS['D'], a * self.B, .7, ring=.6)
-        self.desk.put('bass', round_bass(38, .30, .9), a)
+        self.guitars['left'].strum(CHORDS['D'], a * self.B, .5, ring=.4)
+        self.desk.put('bass', round_bass(38, .30, .6), a)
         self.desk.put('kick', box(.8), a)
         self.desk.put('palmes', clap(.6, 1), a, .6)
         for k, m in ((-.5, 33), (-.25, 37)):
@@ -266,6 +266,7 @@ class Rumba(House):
         for k, m in enumerate((59, 59, 62, 66)):
             self.hit('printer', printer(m, .10, .8), a + 3 + k / 4, 1, .5)
         self.desk.put('lift', arrive(81, .8), lift, 1, -.2)
+        self.desk.put('cymbals', plate(1.4, .7), lift, 1)
         self.desk.put('cymbals', plate(1.8, .6, swell=.9 * self.B), thin - 1, .7)
         rest = [n for n in tune if a + n[0] >= thin]
         self.sing(a, rest, .60)
@@ -282,7 +283,7 @@ class Rumba(House):
         """The name stands on the chord of the morning. Then the sun is gone, and the gate says good night."""
         self.desk.put('cymbals', plate(3.0, .5), name, .7)
         self.desk.put('drums', timpani(50, .6), name, .6)
-        self.guitars['left'].strum((38,) + CHORDS['D'][1:], name * self.B, .8, spread=.07)
+        self.guitars['left'].strum((38,) + CHORDS['D'][1:], name * self.B, .8, spread=.035)
         self.hit('bass', round_bass(38, 1.0, .8), name)
         first = under - name
         for k, v, pan in ((50, .6, .3), (57, .5, .2), (62, .5, 0), (66, .5, -.2), (69, .5, -.3), (74, .6, -.2), (86, .45, -.4)):
@@ -296,7 +297,7 @@ class Rumba(House):
         self.hit('bass', round_bass(38, 1.1, .6), close)
         for k, v, pan in ((50, .45, .3), (57, .4, .1), (66, .35, -.2), (74, .4, -.3)):
             self.bow(close, k, last - close - .75, v, pan, attack=.10, release=.55, swell=lambda u: 1 - .8 * ease(u))
-        self.desk.put('beep', beep(GATE, .15, .8), last, 1.3)
+        self.gate(last, .8, 1.6, .15)
 
     def loop(self, a, beats):
         """The groove that goes on somewhere above the water: two chords, no hurry."""
