@@ -53,7 +53,7 @@ vec3 heavy(vec3 p) { const vec3 c = vec3(0., .033, .094); vec3 d = p - c; float 
       };
       m.needsUpdate = true;
     },
-    dark = k => `{ float grey = dot(diffuseColor.rgb, vec3(.3, .59, .11)); diffuseColor.rgb = mix(diffuseColor.rgb, pow(max(diffuseColor.rgb, 0.), vec3(1.22, 1.32, 1.42)) * .62, ${k}); }`;
+    dark = k => `{ float grey = dot(diffuseColor.rgb, vec3(.3, .59, .11)); diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(grey), pow(max(diffuseColor.rgb, 0.), vec3(1.12, 1.16, 1.20)), .82) * .66, ${k}); }`;
   if (hair) wrap(hair.material, 'spaCards', 'transformed = heavy(transformed);', dark('1.'));
   wrap(skin.material, 'spaSkin', 'transformed = heavy(transformed);', `${dark('smoothstep(.05, .4, texture2D(tMask, vMapUv).g)')}
     { vec2 e = vec2(abs(vCanon.x) - .0315, vCanon.y - .0375) / vec2(.0185, .0088); float k = smoothstep(1.15, .55, length(e)) * (vCanon.x < 0. ? uLids.x : uLids.y); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.46, .245, .175), k * .8); }`);
@@ -143,7 +143,7 @@ function message(c, w, h) {
   c.fillRect(0, 0, w, h);
   c.textAlign = 'center';
   c.textBaseline = 'alphabetic';
-  c.fillStyle = '#10307a';
+  c.fillStyle = '#173569';
   c.fillRect(w * 0.045, h * 0.24, w * 0.91, h * 0.5);
   c.fillStyle = '#ffffff';
   c.font = `600 ${w * 0.135}px Cabin, sans-serif`;
@@ -159,7 +159,7 @@ export const phone = q => async ({ room }) => {
   const root = new THREE.Group(),
     body = new THREE.Mesh(rbox(0.0725, 0.1435, 0.0082, 0.0105, 0x17181c).rotateX(-Math.PI / 2), new THREE.MeshPhysicalMaterial({ color: 0x24262b, roughness: 0.32, metalness: 0.6 })),
     map = drawn(1024, Math.round((1024 * H) / W), message),
-    glass = new THREE.MeshPhysicalMaterial({ color: 0x050608, roughness: 0.16, specularIntensity: 0.5, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0 }),
+    glass = new THREE.MeshPhysicalMaterial({ color: 0x050608, roughness: 0.3, specularIntensity: 0, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0 }),
     face = new THREE.Mesh(new THREE.PlaneGeometry(W, H).rotateX(-Math.PI / 2), glass),
     glow = new THREE.PointLight(0x9fb8ff, 0, 0.7, 2);
   body.position.y = 0.0041;
@@ -199,6 +199,51 @@ export const phone = q => async ({ room }) => {
       root.traverse(o => o.geometry?.dispose());
       map.dispose();
       glow.dispose();
+    },
+  };
+};
+
+/** A folded towel, soft and thick, with the hollow of a head in it. q: { at: its middle, size: [x, y, z], lean: degrees, dent: [x, z, how wide, how deep] }. */
+export const towel = q => async ({ room }) => {
+  const [w, h, d] = q.size,
+    g = new THREE.SphereGeometry(1, 120, 80),
+    P = g.attributes.position,
+    p = V(),
+    round = (v, k) => Math.sign(v) * Math.abs(v) ** k;
+  for (let i = 0; i < P.count; i++) {
+    p.fromBufferAttribute(P, i);
+    const x = round(p.x, 0.36),
+      z = round(p.z, 0.42),
+      y = round(p.y, 0.62),
+      layer = 1 - 0.03 * Math.abs(Math.cos(y * Math.PI * 1.5)) ** 6,
+      [dx, dz, wide, deep] = q.dent,
+      sag = y > 0 ? deep * Math.exp(-(((x * w) / 2 - dx) ** 2 + ((z * d) / 2 - dz) ** 2) / wide ** 2) : 0,
+      fold = 0.0032 * Math.sin(x * 9 + Math.sin(z * 5) * 1.4) * (1 - Math.abs(y)) + 0.0022 * Math.sin(z * 21 + x * 3) * Math.abs(y);
+    P.setXYZ(i, ((x * w) / 2) * layer + fold, (y * h) / 2 - sag + fold, ((z * d) / 2) * layer + fold);
+  }
+  g.computeVertexNormals();
+  const loops = drawn(256, 256, (c, a) => {
+      c.fillStyle = '#808080';
+      c.fillRect(0, 0, a, a);
+      for (let i = 0; i < 9000; i++) {
+        c.fillStyle = hash(i, 1) < 0.5 ? 'rgba(255,255,255,.35)' : 'rgba(0,0,0,.35)';
+        c.beginPath();
+        c.arc(hash(i, 2) * a, hash(i, 3) * a, 0.8 + 1.4 * hash(i, 4), 0, 7);
+        c.fill();
+      }
+    }, false),
+    m = new THREE.Mesh(g, new THREE.MeshPhysicalMaterial({ color: 0xe9e4da, roughness: 0.96, bumpMap: loops, bumpScale: 2.2, sheen: 0.5, sheenRoughness: 0.7, sheenColor: 0xfff4e4 }));
+  loops.wrapS = loops.wrapT = THREE.RepeatWrapping;
+  loops.repeat.set(14, 8);
+  m.position.set(...q.at);
+  m.rotation.set((q.lean ?? 0) * RAD, (q.yaw ?? 0) * RAD, 0);
+  m.castShadow = m.receiveShadow = true;
+  const undress = room.dress(m);
+  return {
+    root: m,
+    free() {
+      undress();
+      loops.dispose();
     },
   };
 };

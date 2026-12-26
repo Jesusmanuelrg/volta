@@ -29,8 +29,8 @@ float net(vec2 p, float t) {
 }
 float ring(vec2 p, vec3 from, float age, float high) { if (age <= 0.) return 0.; float r = length(p - from.xz), front = age * 1.15 + .05; return high * sin(r * 21. - age * 17.) * exp(-pow((r - front * .72) / (.16 + age * .42), 2.)) * exp(-age * 1.5) * smoothstep(0., .1, r); }
 /** How high the water stands above its level. */
-float swell(vec2 p) { float t = uTime; return (fb(p * 2.1 + vec2(t * .42, t * .23)) - .48) * .030 + (fb(p * 5.3 + vec2(-t * .5, t * .61)) - .48) * .009 + ring(p, uPlunge, uPlunged + .12, .035) + ring(p, uRise, uRisen + .05, .030); }
-vec3 slope(vec2 p, float far) { float e = .012 + far * .004; float h = swell(p); return normalize(vec3(h - swell(p + vec2(e, 0.)), e / (1. / (1. + far * .10)), h - swell(p + vec2(0., e)))); }
+float swell(vec2 p) { float t = uTime; return (fb(p * 2.1 + vec2(t * .42, t * .23)) - .48) * .030 + (fb(p * 5.3 + vec2(-t * .5, t * .61)) - .48) * .009 + ring(p, uPlunge, uPlunged + .12, .035) * exp(-uPlunged * 2.) + ring(p, uRise, uRisen - .03, .026); }
+vec3 slope(vec2 p, float far) { float e = .012 + far * .004; float h = swell(p), calm = smoothstep(.02, .6, far) / (1. + far * .10); return normalize(vec3((h - swell(p + vec2(e, 0.))) * calm, e, (h - swell(p + vec2(0., e))) * calm)); }
 vec3 place(mat4 back, vec2 u, float z) { vec4 q = back * vec4(vec3(u, z) * 2. - 1., 1.); return q.xyz / q.w; }
 bool wet(vec2 p) { for (int i = 0; i < 2; i++) { vec4 b = uBeds[i]; if (p.x > b.x && p.x < b.z && p.y > b.y && p.y < b.w) return true; } return false; }
 vec2 seen(mat4 view, vec3 p) { vec4 q = view * vec4(p, 1.); return q.xy / q.w * .5 + .5; }
@@ -39,7 +39,7 @@ const vec3 DIMS = vec3(.20, .125, .105);
 const vec3 HAZE = vec3(.088, .110, .120);
 /** What is left of a colour behind so many metres of water. */
 vec3 through(vec3 c, float l) { return c * exp(-DIMS * l) + HAZE * (1. - exp(-l * .34)); }
-vec3 bathed(vec3 c, vec3 p) { float d = uWater - p.y; if (d < 0.) return c; float k = net(p.xz * 1.55 + p.y * vec2(.55, .35), uTime * .9), up = smoothstep(0., .18, d); return c * mix(1., .74 + 1.6 * k, up); }
+vec3 bathed(vec3 c, vec3 p) { float d = uWater - p.y; if (d < 0.) return c; float k = net(p.xz * 1.55 + p.y * vec2(.55, .35), uTime * .9), up = smoothstep(0., .18, d), lies = mix(.35, 1., smoothstep(.06, .02, p.y - uFloor)); return c * mix(1., mix(1., .74 + 1.6 * k, lies), up); }
 /** More of the room than the picture shows is there, for the water bends the look down. */
 vec2 wide(vec2 u) { return clamp((u - .5) / uWide + .5, .002, .998); }
 vec4 room(vec2 u) { u = wide(u); return vec4(texture2D(tRoom, u).rgb, texture2D(tDeep, u).r); }
@@ -48,7 +48,12 @@ vec4 room(vec2 u) { u = wide(u); return vec4(texture2D(tRoom, u).rgb, texture2D(
 float beams(vec3 from, vec3 d, float l) { float s = 0., n = 14., far = min(l, 5.), off = h1(gl_FragCoord.xy) ; for (float i = 0.; i < n; i++) { vec3 p = from + d * far * (i + off) / n; float down = uWater - p.y; s += pow(net(p.xz * 1.1 + p.y * vec2(.55, .35), uTime * .9), 1.4) * exp(-down * 1.1); } return s / n * far; }
 
 /** The mirrored room at a place of the surface, and which place of it that is. */
-vec3 mirror(vec3 s, vec3 n, out vec3 p) { vec2 u = clamp(seen(uMirrorView, s) + n.xz * vec2(-.20, .30), .002, .998); p = place(uMirrorBack, u, texture2D(tMirrorDeep, u).r); return texture2D(tMirror, u).rgb; }
+vec3 mirror(vec3 s, vec3 n, vec3 d, out vec3 p) { if (abs(uEye.y - uWater) < .04) { vec2 v = seen(uView, s + reflect(d, n) * 4.); p = place(uBack, v, texture2D(tDeep, wide(v)).r); return texture2D(tRoom, wide(v)).rgb; } vec2 u = clamp(seen(uMirrorView, s) + n.xz * vec2(-.20, .30), .002, .998); p = place(uMirrorBack, u, texture2D(tMirrorDeep, u).r); return texture2D(tMirror, u).rgb; }
+
+/** The white of a dive: air torn into the water, which billows, falls apart and drifts up. */
+float cloud(vec2 a) { float t = uTime; vec2 w = vec2(fb(a * 2.4 + vec2(1.7, t * 1.1)), fb(a * 2.4 + vec2(8.3, -t * .9))) - .5; vec2 q = a + w * .34; return fb(q * 2.3 + vec2(0., -t * 1.3)) * .60 + fb(q * 6.8 + vec2(t * .3, -t * 2.2)) * .32 + ns(q * 38. + vec2(0., -t * 7.)) * .10; }
+/** Bubbles of one size side by side: the bright rim (x) and how much of the picture they take (y). */
+vec2 fizz(vec2 a, float many, float drift) { vec2 p = a * many + vec2(drift * .13, -drift), i = floor(p), o = vec2(0.); for (int y = -1; y < 2; y++) for (int x = -1; x < 2; x++) { vec2 g = i + vec2(x, y); float n = h1(g + many), r = .16 + .36 * n * n; vec2 d = p - g - .5 - .34 * (vec2(h1(g + 3.1), h1(g + 7.7)) * 2. - 1.); float l = length(d) / r; if (l > 1.) continue; float spark = smoothstep(.30, .08, length(d / r - vec2(-.32, .42))); o = max(o, vec2(smoothstep(.55, .92, l) * smoothstep(1., .94, l) * (.55 + .45 * d.y / r) + spark, 1.)); } return o; }
 
 vec3 look(vec2 u) {
   vec3 d = normalize(place(uBack, u, .9) - uEye), from = uEye + d * uLens; vec4 q = room(u); vec3 P = place(uBack, u, q.a); float L = length(P - uEye);
@@ -59,25 +64,30 @@ vec3 look(vec2 u) {
     if (hit) {
       l = s; vec3 n = slope(S.xz, s), out_ = refract(d, -n, 1.333); float f = 1.; vec3 above = vec3(0.);
       if (dot(out_, out_) > .5) { float cs = dot(out_, n); f = .02 + .98 * pow(1. - clamp(cs, 0., 1.), 4.); above = textureCube(tAbove, out_).rgb * 1.25; }
-      vec3 at, m = mirror(S, n, at); c = mix(above, through(bathed(m, at), length(at - S)), f);
+      vec3 at, m = mirror(S, n, d, at); c = mix(above, through(bathed(m, at), length(at - S)), f);
     } else { vec2 w = (vec2(fb(u * 5. + uTime * .5), fb(u * 5. + 4. - uTime * .5)) - .5) * .006 * smoothstep(.2, 2., L); q = room(u + w); c = bathed(q.rgb, P); }
     c = through(c, l) + vec3(.62, .80, .86) * beams(from, d, l) * .055;
-    if (uAir > .001) { vec2 a = u * uAspect; float puff = fb(a * 3.2 + vec2(0., -uTime * 1.9)) * .62 + fb(a * 8.5 + vec2(uTime * .7, -uTime * 3.1)) * .38, k = smoothstep(.80 - uAir * .62, 1.02 - uAir * .40, puff); c = mix(c, vec3(.52, .60, .62) * (.45 + .75 * puff) * .62, k * min(1., uAir * 1.5)); }
+    if (uAir > .004) {
+      vec2 a = (u - .5) * uAspect, e = vec2(-.008, .030); float t = uPlunged, here = cloud(a), k = smoothstep(.74 - uAir * .62, .86 - uAir * .56, here), lit = clamp(.62 + (here - cloud(a + e)) * 4.2, .20, 1.15);
+      vec2 f = fizz(a * (1. + t * .7), 9., t * 2.4), g = fizz(a * (1. + t * .5) + 4., 21., t * 5.), m = fizz(a + 9., 47., t * 9.); float rim = f.x * .9 + g.x * .7 + m.x * .5, body = max(f.y * .30, max(g.y * .20, m.y * .12));
+      vec3 white = vec3(.88, .97, 1.) * (lit * (1. - body) + rim * .62); c = mix(c, white * 1.6, k * min(1., uAir * 2.6)); c += vec3(.80, .94, 1.) * (f.x + g.x * .7) * (1. - k) * min(1., uAir * 2.4) * .55;
+    }
     return c;
   }
   if (!hit) return q.rgb;
   vec3 n = slope(S.xz, s), in_ = refract(d, n, 1. / 1.333); float deep = min((L - uLens - s), (uWater - uFloor) / max(-in_.y, .2)); vec2 at = seen(uView, S + in_ * deep); vec4 r = room(at); vec3 B = place(uBack, (wide(at) - .5) * uWide + .5, r.a);
   if (B.y > uWater + .01) { r = q; B = P; }
-  vec3 c = through(bathed(r.rgb, B), length(B - S)); float f = .02 + .98 * pow(1. - clamp(-dot(d, n), 0., 1.), 5.); vec3 m; return mix(c, mirror(S, n, m), f);
+  vec3 c = through(bathed(r.rgb, B), length(B - S)); float f = .02 + .98 * pow(1. - clamp(-dot(d, n), 0., 1.), 5.); vec3 m; return mix(c, mirror(S, n, d, m), f);
 }
+
+float soft(vec2 p) { return ns(p) * .7 + ns(p * 2.1 + 5.3) * .3; }
 
 void main() {
   vec2 u = vU, a = u * uAspect; float film = 0.;
-  if (uRisen > 0. && uRisen < 1.) {
-    float run = exp(-uRisen * 6.5), h = 0.; vec2 g = vec2(0.);
-    vec2 p = a * vec2(4.2, 1.5) + vec2(0., uRisen * 5.5 * (1. - .4 * uRisen)); float e = .03, m = fb(p); g = vec2(fb(p + vec2(e, 0.)) - m, fb(p + vec2(0., e)) - m) / e; float edge = smoothstep(.18, .42, m + run * .9 - .55 + (1. - u.y) * .22);
-    film = edge * smoothstep(0., .05, uRisen) * smoothstep(.62, .12, uRisen); u -= g * film * vec2(.085, .055);
-    for (float i = 0.; i < 9.; i++) { vec2 k = vec2(h1(vec2(i, 3.)), h1(vec2(i, 8.))); float r = .016 + .034 * h1(vec2(i, 5.)) * h1(vec2(i, 6.)), slide = uRisen * uRisen * (.05 + .28 * h1(vec2(i, 9.))); vec2 c = vec2(k.x, .08 + .95 * k.y - slide) * uAspect, w = (a - c) / r; w.y *= w.y > 0. ? .72 : 1.; float in_ = 1. - smoothstep(.55, 1., length(w)); u -= w * r / uAspect * in_ * .85 * smoothstep(.95, .35, uRisen) * smoothstep(.04, .16, uRisen); }
+  if (uRisen > -.03 && uRisen < 1.) {
+    float age = max(uRisen, 0.), e = .05; vec2 p = a * vec2(2.3, .8) + vec2(0., age * 5.2 - age * age * 3.); vec2 g = vec2(soft(p + vec2(e, 0.)) - soft(p - vec2(e, 0.)), soft(p + vec2(0., e)) - soft(p - vec2(0., e))) / (2. * e);
+    float left = 1. - smoothstep(.0, .30, age - .20 * (1. - u.y) - .10 * soft(a * vec2(5., .6) + 3.)); film = left * left * smoothstep(-.03, .0, uRisen); u -= g * film * vec2(.060, .040);
+    for (float i = 0.; i < 9.; i++) { float r = .012 + .034 * h1(vec2(i, 5.)) * h1(vec2(i, 6.)), slide = age * age * (.05 + .30 * h1(vec2(i, 9.))); vec2 c = vec2(h1(vec2(i, 3.)), .08 + .95 * h1(vec2(i, 8.)) - slide) * uAspect, w = (a - c) / r; w.y *= w.y > 0. ? .72 : 1.; float in_ = 1. - smoothstep(.55, 1., length(w)); u -= w * r / uAspect * in_ * .8 * smoothstep(.62, .25, age) * smoothstep(.06, .18, age); }
   }
   vec3 c = look(u); c *= 1. + film * .10;
   gl_FragColor = vec4(max(c, 0.), 1.);
@@ -106,11 +116,11 @@ function bubbles(from, breath) {
   const at = [],
     how = [],
     r = (i, k) => hash(i, k);
-  for (let i = 0; i < 1500; i++) {
+  for (let i = 0; i < 3000; i++) {
     const a = r(i, 1) * Math.PI * 2,
-      d = 0.05 + 0.95 * r(i, 2) ** 1.3;
+      d = 0.05 + 1.15 * r(i, 2) ** 1.2;
     at.push(from.x + Math.cos(a) * d, from.y - 0.02 - 0.62 * r(i, 3) ** 1.5, from.z + Math.sin(a) * d, 0);
-    how.push(-0.3, 0.0009 + 0.0125 * r(i, 4) ** 5, r(i, 5), 0.35 + 0.65 * r(i, 6));
+    how.push(-0.3, 0.0016 + 0.0200 * r(i, 4) ** 4, r(i, 5), 0.35 + 0.65 * r(i, 6));
   }
   breath.forEach(([t, x, y, z, n = 26], b) => {
     for (let i = 0; i < n; i++) {
