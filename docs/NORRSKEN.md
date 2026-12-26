@@ -36,6 +36,16 @@ Two further groups are not destinations: 8 is the main staircase from the ground
 
 The floor 1 and 3 layouts use the supplied plans. Floor 2 uses the same structure and the specified desk locations. The hall, the studio, the club and the roof use photo references and aerial pictures rather than measured plans. The main staircase follows the plan of floors 1 and 3 and frames of a filmed walk; its last flights, to the roof, follow one frame of the club. The lift has a button for −1 although the real panel shows none, so that players find the spa. The view through the windows is a simplified waterfront. See [Norrsken](https://www.norrsken.org/houses/barcelona), [Nido’s hall](https://somosnido.com/proyectos/norrsken-hall), [coworking spaces](https://somosnido.com/proyectos/norrsken-co-working) and [Inner Flow](https://innerflow.es/). Reference photos and floor-plan screenshots are not game assets.
 
+## The outside
+
+`src/models/norrsken_house.js` is a landmark like the others and stands in for the house and for the blue glass cube beside it, all in the metres of the house. It has no file of its own to download. The helpers beside it: `_norrsken_skin.js` (the one material of all glass), `_norrsken_roof.js`, `_norrsken_ground.js` (deck of FIKA, plaza, low wall, benches, hedge). Near and far share skin, frames and sun panels, so nothing jumps when one takes over from the other; the far version leaves out chairs, bulbs, rails and planks.
+
+- **Skin.** Panes of 2.125 m, a quarter of the way from pillar to pillar, in rows at the heights `ROWS`. Which pane is what (`long()` and `end()`) follows the architects' photographs: one window in two on the two lower floors, three in four on the next two, a band of windows on the fourth. The shader works out a room behind every window from the direction of view; there are no pictures in it. Beach panes mirror the rows of palms from `src/green/seafront.js`, at their true places.
+- **Hall.** The part of the tall glass between x = 15 and 23.5 is the baked hall (`front.js`, `front.bin`), the rest a simple hall worked out by the shader (`nHall`). After a change of the outline `WINDOW` in `entrance.js`, run `node tools/norrsken/front.mjs`: it makes `front.bin` out of the packed house in half a minute, without a bake.
+- **Palms and lawns.** `src/green/seafront.js` lists them, measured from the aerial picture. `node tools/seafront.mjs` writes them into the cells of the map (as often as you like), then `node tools/bake.mjs 2_3 3_3 3_4` works those cells out. Do both again after cutting the map afresh.
+
+Measured: outline (cadastre, the same as inside), number of storeys, joints and rhythm of the panes, colours, lawns, palms, plan of the northern roof (ICGC aerial picture, 10 cm). Taken from the inside: floor heights and the roof south of x = 1.2. Guessed: the height of the cube (nine storeys of 3.8 m after the architects' plan), its roof, where the letters hang on the beach side, the stairs in the gaps at both ends.
+
 ## Rebuild and inspect
 
 Run from the repository root. The packed files in `public/data/norrsken/` are ready to use. No bake is needed for an ordinary build.
