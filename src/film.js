@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { U, clamp } from './data.js';
 import { LAT0, LON0 } from './city.js';
-import { SHOTS, KEYART, PARTS, BEAT } from './film/shots/index.js';
+import { SHOTS, KEYART, PARTS, BEAT } from './film/which.js';
 import { track, smooth } from './film/track.js';
 import { Cuts } from './film/camera.js';
 import { Words } from './film/words.js';
