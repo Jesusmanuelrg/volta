@@ -19,7 +19,8 @@ import { FILM as TEMPLE } from './models/sagrada_familia.js';
 /** Stages of their own, away from the city: a shot names one with `set`. */
 const SETS = { office: async (...a) => (await import('./film/office.js')).office(...a), metro: async (...a) => (await import('./film/metro.js')).metro(...a), temple: async (...a) => (await import('./film/temple.js')).temple(...a), cafe: async (...a) => (await import('./film/cafe.js')).cafe(...a),
   panel: async (...a) => (await import('./film/bell_panel.js')).panel(...a), well: async (...a) => (await import('./film/bell_well.js')).well(...a), phone: async (...a) => (await import('./film/bell_phone.js')).phone(...a),
-  offices: async (...a) => (await import('./film/offices.js')).offices(...a), plates: async (...a) => (await import('./film/plates.js')).plates(...a) };
+  offices: async (...a) => (await import('./film/offices.js')).offices(...a), plates: async (...a) => (await import('./film/plates.js')).plates(...a),
+  remotely: async (...a) => (await import('./film/remotely.js')).remotely(...a) };
 
 export class Film {
   constructor(L) { this.L = L; this.shots = SHOTS; this.beat = BEAT; }
