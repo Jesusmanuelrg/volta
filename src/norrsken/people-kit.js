@@ -34,9 +34,9 @@ export function sportswear(house) {
     }
   }
 
-  function update(active, near = active) {
-    if (near && !pending) pending = prepare().catch(error => console.warn('Inner Flow sportswear', error));
-    if (kit) hero.activity(active ? kit : null);
+  function update(active) {
+    if (active && !pending) pending = prepare().catch(error => console.warn('Inner Flow sportswear', error));
+    if (kit && (active || hero.kit === kit)) hero.activity(active ? kit : null);
   }
   function leave() {
     ended = true;

@@ -38,6 +38,7 @@ export class Foot {
   key(k) {
     const m = this.mode(); if (m !== 'ride') return false; if (this.ask.open && k === 'use') return this.ask.pick(0);
     if (!this.on) { if (k !== 'use') return false; const p = this.pos; if (this.near0(p.x, p.z)) return false; if (Math.abs(this.bike.v) > 2.2) { this.ui.toast('Stop first', 'Then press E to get off.', '', 1800); return true; } this.offer(); return true; }
+    if (this.act?.private) { if (k === 'use' || k === 'hop') this.act.hurry(); return true; }
     if (k === 'view') { this.view = this.view ? 0 : 1; return true; } if (k === 'recover' && this.away) { if (this.last && !this.car) { this.pos.set(this.last[0], 0, this.last[1]); this.y = this.last[2]; } return true; } if (k === 'recover') { const q = this.s.nearest(this.pos.x, this.pos.z, 400, 7); if (q && !this.act) this.pos.set(q.x, 0, q.z); return true; }
     if (this.act?.name === 'sit' && this.sat && k === 'use') { this.sat = null; this.play('rise'); return true; } if (this.sat && this.more.some(q => q.key?.(k))) return true; if (this.act) return true; if (!this.away && (this.loss.key(k) || this.door?.key(k))) return true; if (this.more.some(q => q.key?.(k))) return true;
     if (k === 'use' && this.car) { const s = this.seatNear(); if (s) this.take(s); return true; } if (this.away) return k === 'use' || k === 'bell';
@@ -192,7 +193,7 @@ export class Foot {
   duck(cam) { const q = cam.position, C = this.car, F = C ? C.floor : this.floor, a = C ? this.inside(C, q.x, q.z, this.y) : { x: q.x, y: this.y, z: q.z }, o = this.y - a.y, p = F.piece(a.x, a.z, a.y + 1.2) || F.piece(C ? this.at.x : this.pos.x, C ? this.at.z : this.pos.z, a.y); if (!p) return; const g = F.at + o; q.y = clamp(q.y, g + .45, g + p.top - .22); if (F.tall) F.spare(q, this.pos, g); }
 
   // ---- drawing
-  draw(P, atBike) { const H = this.bike.hero, L = this.left, r = H.root; if (atBike) { r.position.set(L.x, L.y, L.z); r.rotation.set(0, -L.yaw, 0); this.pos.set(L.x, 0, L.z); this.yaw = L.yaw; } else { r.position.set(this.pos.x, this.y - this.lift, this.pos.z); r.rotation.set(0, -this.yaw, 0); } H.film = 'foot'; r.updateMatrix(); P = this.joined(P, r.matrix); solve(H.body, H.rude ? H.rude(P) : P); H.far(); }
+  draw(P, atBike) { const H = this.bike.hero, L = this.left, r = H.root; if (atBike) { r.position.set(L.x, L.y, L.z); r.rotation.set(0, -L.yaw, 0); this.pos.set(L.x, 0, L.z); this.yaw = L.yaw; } else { r.position.set(this.pos.x, this.y - this.lift, this.pos.z); r.rotation.set(0, -this.yaw, 0); } H.film = 'foot'; r.updateMatrix(); if (!this.act) H.kit?.relax?.(P, this.v); P = this.joined(P, r.matrix); solve(H.body, H.rude ? H.rude(P) : P); H.far(); }
   /** From one thing she does into the next without a jump: a fifth of a second from her last pose. */
   joined(P, M) { const L = this.drawn, act = this.act?.name || ''; if (L && L.act !== act && this.t - L.t < .1) { const D = M.clone().invert().multiply(L.M), e = D.elements; this.join = Math.hypot(e[12], e[13], e[14]) < 1.2 ? { P: carry(L.P, D), t: this.t } : null; } const J = this.join, k = J ? (this.t - J.t) / .2 : 1; if (k < 1) { const bag = P.bag; P = mix(J.P, P, ease(k)); P.bag = bag; } else this.join = null; this.drawn = { P, M: M.clone(), act, t: this.t }; return P; }
   /** The bike where she left it, or where the thief has it. */

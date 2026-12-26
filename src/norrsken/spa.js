@@ -51,9 +51,11 @@ function recline(t, high, angle) {
   pose.hip.set(0, high + .15, 0);
   for (const [s, m] of [['L', -1], ['R', 1]]) {
     const foot = pose['foot' + s], hand = pose['hand' + s];
-    foot.p.set(m * .105, high + .10, -.79);
-    foot.pole.set(m * .12, 1, -.2);
-    hand.p.set(m * .235, high + .16, -.09);
+    const bent = s === 'L';
+    foot.p.set(m * .105, high + (bent ? .115 : .10), bent ? -.59 : -.79);
+    foot.pole.set(m * (bent ? .22 : .12), 1, -.2);
+    if (bent) foot.q.copy(start.footL.q);
+    hand.p.set(m * .23, high + (bent ? .19 : .16), bent ? -.045 : -.09);
     hand.pole.set(m * .5, -.2, .4);
     hand.q = null;
   }
@@ -73,6 +75,7 @@ export function lounger(I, bed) {
     const arm = Math.min(2, F.room(F.y + 1.32, dx, dz, 2));
     F.shot = { from: [x + arm * dx, F.y + 2.12, z + arm * dz], at: [x, F.y + high, z], fov: 57 };
     const angle = (90 - bed.back) * Math.PI / 180;
-    F.start('sit', Infinity, { pose: t => recline(t, high, angle) });
+    const seat = high / F.bike.hero.root.scale.y;
+    F.start('sit', Infinity, { pose: t => recline(t, seat, angle) });
   }];
 }
