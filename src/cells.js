@@ -6,15 +6,17 @@
 import * as THREE from 'three';
 import { packOf } from './data.js';
 import { CELL, cellOf } from './pack.js';
-import { READY, SPAN, PATCH, COVER, cover, slot } from './outline.js';
+import { READY, SPAN, PATCH, COVER_AND_READY, cover, slot } from './outline.js';
 
 const REACH = 2, HOLD = 70, LOAD = 1.6e6; // cells each way; metres past the rim of a cell before the window moves on; bytes a frame for the graphics card
 /** Which cells stand, for shaders: `#define TOWN(p)` in horizon.js reads it. */
 export const MASK = { value: new THREE.DataTexture(READY, SPAN, SPAN, THREE.RedFormat, THREE.UnsignedByteType) }; MASK.value.needsUpdate = true;
-const W = SPAN * PATCH, D = CELL / PATCH; export const GROUND = { value: new THREE.DataTexture(COVER, W, W, THREE.RedFormat, THREE.UnsignedByteType) }; GROUND.value.needsUpdate = true;
+const W = SPAN * PATCH, D = CELL / PATCH; export const GROUND = { value: new THREE.DataTexture(COVER_AND_READY, W, COVER_AND_READY.length / W, THREE.RedFormat, THREE.UnsignedByteType) }; GROUND.value.needsUpdate = true;
 /** Where the game's own ground lies. */
 export const ON_GROUND = `\nuniform sampler2D tGround;\nbool onGround(vec2 p) { ivec2 c = ivec2(floor(p / ${D.toFixed(1)})) + ${W / 2}; return c.x >= 0 && c.y >= 0 && c.x < ${W} && c.y < ${W} && texelFetch(tGround, c, 0).r > .5; }\n`;
-export const IN_TOWN = `\nuniform sampler2D tReady;\nbool inTown(vec2 p) { ivec2 c = ivec2(floor(p / ${CELL.toFixed(1)})) + ${SPAN / 2}; return c.x >= 0 && c.y >= 0 && c.x < ${SPAN} && c.y < ${SPAN} && texelFetch(tReady, c, 0).r > .5; }\n`;
+const inTown = fetch => `\nbool inTown(vec2 p) { ivec2 c = ivec2(floor(p / ${CELL.toFixed(1)})) + ${SPAN / 2}; return c.x >= 0 && c.y >= 0 && c.x < ${SPAN} && c.y < ${SPAN} && ${fetch}.r > .5; }\n`;
+export const IN_TOWN = `\nuniform sampler2D tReady;` + inTown('texelFetch(tReady, c, 0)');
+export const GROUND_TOWN = ON_GROUND + inTown(`texelFetch(tGround, ivec2(c.x + (c.y % ${PATCH}) * ${SPAN}, ${W} + c.y / ${PATCH}), 0)`);
 const still = () => {}, weigh = g => { let n = 0; for (const a of [...Object.values(g.attributes), g.index]) n += a?.array?.byteLength || a?.data?.array?.byteLength || 0; return n; };
 
 export class Cells {

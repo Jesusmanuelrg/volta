@@ -9,5 +9,21 @@ async function pack(parts) {
 }
 export async function zip(dir) {
   const all = fs.readdirSync(dir, { recursive: true }).filter(f => f.endsWith('.json')); let a = 0, z = 0;
-  await Promise.all(all.map(async f => { const p = path.join(dir, f), t = fs.readFileSync(p); let b = null; if (t[0] === 91) { const j = JSON.parse(t); if (typeof j[0] === 'string') b = await pack(j); } const o = await small(b || t); a += t.length; z += o.length; fs.writeFileSync(p.slice(0, -5) + '.z', o); fs.rmSync(p); })); return [a, z];
+  const batchSize = 8;
+  for (let i = 0; i < all.length; i += batchSize) {
+    await Promise.all(all.slice(i, i + batchSize).map(async f => {
+      const p = path.join(dir, f), t = fs.readFileSync(p);
+      let b = null;
+      if (t[0] === 91) {
+        const j = JSON.parse(t);
+        if (typeof j[0] === 'string') b = await pack(j);
+      }
+      const o = await small(b || t);
+      a += t.length;
+      z += o.length;
+      fs.writeFileSync(p.slice(0, -5) + '.z', o);
+      fs.rmSync(p);
+    }));
+  }
+  return [a, z];
 }

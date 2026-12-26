@@ -7,11 +7,14 @@ export const RIDE = [...project(NORTH, WEST), ...project(SOUTH, EAST)];
 export const FINE = [-10400, -9700, 7000, 8300], FINE_W = 5120;
 /** How many rows a map of that box has when it is w dots wide: by fours, as packed pictures want it (squeeze.js), so the last rows reach a little past the box. */
 export const rowsOf = (box, w) => Math.ceil((box[3] - box[1]) * w / (box[2] - box[0]) / 4) * 4;
+export const SPAN = 64, PATCH = 16;
+const squares = (SPAN * PATCH) ** 2;
+export const COVER_AND_READY = new Uint8Array(squares + SPAN * SPAN);
 /** One byte for each cell from -32 to 31 both ways: 255 where it stands. The shaders of the horizon read the same bytes. */
-export const SPAN = 64, READY = new Uint8Array(SPAN * SPAN), slot = (cx, cz) => (cz + SPAN / 2) * SPAN + cx + SPAN / 2;
+export const READY = COVER_AND_READY.subarray(squares), slot = (cx, cz) => (cz + SPAN / 2) * SPAN + cx + SPAN / 2;
 export const isReady = (x, z) => { const cx = cellOf(x), cz = cellOf(z); return cx >= -SPAN / 2 && cz >= -SPAN / 2 && cx < SPAN / 2 && cz < SPAN / 2 && READY[slot(cx, cz)] > 0; };
 /** The same in squares of 32 m, for the ground alone: 255 where the game's own ground or water fills the whole square. Where it does not, at the edge of the city, the horizon's ground goes on below it. */
-export const PATCH = 16, COVER = new Uint8Array((SPAN * PATCH) ** 2);
+export const COVER = COVER_AND_READY.subarray(0, squares);
 export function cover(cx, cz, a) { const w = SPAN * PATCH, x = (cx + SPAN / 2) * PATCH, y = (cz + SPAN / 2) * PATCH; for (let j = 0; j < PATCH; j++) if (a) COVER.set(a.subarray(j * PATCH, (j + 1) * PATCH), (y + j) * w + x); else COVER.fill(0, (y + j) * w + x, (y + j) * w + x + PATCH); }
 /** Metres to the nearest ground that does not stand, up to 1100; below 0 outside. */
 export const rimAt = (x, z) => { if (!isReady(x, z)) return -1; let d = 1100; const a = cellOf(x), b = cellOf(z); for (let i = a - 2; i <= a + 2; i++) for (let j = b - 2; j <= b + 2; j++) if (!READY[slot(i, j)]) d = Math.min(d, Math.hypot(Math.max(i * CELL - x, 0, x - (i + 1) * CELL), Math.max(j * CELL - z, 0, z - (j + 1) * CELL))); return d; };

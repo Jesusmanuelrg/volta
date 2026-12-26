@@ -107,7 +107,11 @@ C.sky_fragment_maps = C.lights_fragment_maps;
 swap('lights_fragment_maps', 'irradiance += getIBLIrradiance( geometryNormal );', /* glsl */`
   { lV = skySeen(lW, lN); vec4 lB = texture(lTown, lUv(lW.xz + lN.xz * 3.2, 2.)); float hi = exp(-max(lW.y - 5., 0.) * .035);
     irradiance = irradiance * mix(.3, 1., lV) + getIBLIrradiance(geometryNormal) * lV + lSky * (1. - lV) * lQ.w * vec3(1., .95, .87) + mix(vec3(dot(lB.rgb * lB.rgb, vec3(.3, .59, .11))), lB.rgb * lB.rgb, .55) * lSunC * hi * (1. - .45 * max(lN.y, 0.));
-    if (lAir.y > .05) { float on = sqrt(min(1., 6. - .3 / lAir.y)); vec3 g = texture(lTown, lUv(lW.xz + lN.xz * 2.4, 3.)).rgb * on, o = texture(lTown, lUv(lW.xz - lN.xz * 2.4, 3.)).rgb * on; float y = max(lW.y - 4., 0.) / 4.5, f = dot(g, g), side = f / (f + dot(o, o) + .002); irradiance += g * g * 5. * lAir.y * (.62 + .38 * lN.y) * (.24 + 1.52 * side * side * (3. - 2. * side)) / (1. + y * y); } }`); // side: which way the light lies, so that faces, coats and cars have a bright and a dark side at night
+    bool lamps = lAir.y > .05;
+    #ifdef HZ_OWN
+      lamps = lamps && inTown(lW.xz);
+    #endif
+    if (lamps) { float on = sqrt(min(1., 6. - .3 / lAir.y)); vec3 g = texture(lTown, lUv(lW.xz + lN.xz * 2.4, 3.)).rgb * on, o = texture(lTown, lUv(lW.xz - lN.xz * 2.4, 3.)).rgb * on; float y = max(lW.y - 4., 0.) / 4.5, f = dot(g, g), side = f / (f + dot(o, o) + .002); irradiance += g * g * 5. * lAir.y * (.62 + .38 * lN.y) * (.24 + 1.52 * side * side * (3. - 2. * side)) / (1. + y * y); } }`); // side: which way the light lies, so that faces, coats and cars have a bright and a dark side at night
 swap('lights_fragment_maps', 'radiance += iblRadiance;', /* glsl */`
   #ifdef STANDARD
   #ifdef USE_CLEARCOAT

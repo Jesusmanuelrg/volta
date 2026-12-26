@@ -17,8 +17,9 @@ export class Rooms {
   /** url(patch): the address of a room; rider(): { name, person, top, bottom, shoes, helmet } of who sits here; Line: WebSocket, or something like it for a test. */
   constructor({ url, rider, Line = globalThis.WebSocket, now = () => performance.now() }) { Object.assign(this, { url, rider, Line, now }); this.lines = new Map(); this.people = new Map(); this.key = [...crypto.getRandomValues(new Uint8Array(18))].map(v => v.toString(16).padStart(2, '0')).join(''); this.sent = null; this.sentAt = -1e9; this.fails = 0; this.again = 0; this.buffer = new DataView(new ArrayBuffer(BYTES)); }
   /** Where one is and what one does, as put() of wire.js wants it; to be called about ten times a second. Tells it to the rooms: at once while something changes, every two seconds while all stands still. */
-  tell(s) {
+  tell(s, waiting = false) {
     const now = this.now(), want = wanted(s.x, s.z, new Set(this.lines.keys()), s.way); for (const k of want) if (!this.lines.has(k) && now >= this.again) this.open(k); for (const [k, l] of this.lines) if (!want.includes(k)) this.close(k, l);
+    if (waiting) return;
     const same = this.sent && ['x', 'y', 'z', 'yaw', 'lean', 'steer', 'pitch', 'way', 'flags', 'count'].every(k => Math.abs(s[k] - this.sent[k]) < .015 || s[k] === this.sent[k]); if (now - this.sentAt < (same ? QUIET : BIT)) return; this.sent = { ...s }; this.sentAt = now;
     for (const l of this.lines.values()) if (l.ready && l.ws.bufferedAmount < 2000) { put(this.buffer, 0, { ...s, t: now }, l.cx, l.cz); l.ws.send(this.buffer.buffer.slice(0)); }
   }
@@ -33,8 +34,8 @@ export class Rooms {
   /** One's own looks or name have changed. */
   changed() { for (const l of this.lines.values()) if (l.ready) l.ws.send(this.hello()); }
   word(l, text) {
-    if (text === 'q') return; const w = JSON.parse(text); if (w.you !== undefined) { l.ready = true; this.fails = 0; for (const r of w.all) this.comes(l, r); this.sentAt = -1e9; }
-    if (w.in) this.comes(l, w.in); if (w.out !== undefined) this.goes(l, w.out);
+    if (text === 'q') return; const w = JSON.parse(text); if (w.you !== undefined) { l.ready = true; l.prior = w.all.map(r => r.id); this.fails = 0; for (const r of w.all) this.comes(l, r); this.sentAt = -1e9; }
+    if (w.in) { if (!l.slots.has(w.in.slot)) this.sentAt = -1e9; this.comes(l, w.in); } if (w.out !== undefined) this.goes(l, w.out);
   }
   comes(l, r) { this.goes(l, r.slot, r.id); l.slots.set(r.slot, r.id); let p = this.people.get(r.id); if (!p) this.people.set(r.id, p = { id: r.id, track: new Track(), via: new Set() }); p.via.add(l); p.track.back(); p.looks = { id: r.id, name: r.name, ...unpackLook(r.look) }; }
   /** Whoever sat on this slot has left this room; if no other room has them they fade. */

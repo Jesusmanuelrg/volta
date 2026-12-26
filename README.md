@@ -42,7 +42,11 @@ SITE_URL=https://example.com PUBLIC=1 npx vite build # a copy for the public
 node tools/open-check.mjs dist                      # nothing private left in it?
 ```
 
-`PUBLIC=1` puts invented people in the place of real founders. Publish nothing that was built without it. `deploy/` sends a build to a Cloudflare R2 bucket and serves it with a small Worker.
+`PUBLIC=1` puts invented people in the place of real founders. Publish nothing that was built without it.
+
+GitHub Actions builds the public site, checks for private content, starts the game in Chrome, runs a Wrangler dry run and tests the visitor counter. Pull requests do not deploy. After a push to `main`, including a merge, the latest commit deploys the tested site and the `volta` Worker to [Cloudflare](https://volta.jan-carbonell.workers.dev/) if both jobs pass. The Worker serves new files from Workers Static Assets and reads older files from the `barcelona-by-bike` R2 bucket.
+
+The publish step uses the Actions variable `CLOUDFLARE_ACCOUNT_ID` and secret `CLOUDFLARE_API_TOKEN`. To retry a failed deployment, rerun the latest `main` workflow. Rerun all jobs if the one-day site artifact has expired.
 
 ## Find your way around
 

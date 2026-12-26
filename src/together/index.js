@@ -1,8 +1,7 @@
 // Several people in one Barcelona. Each browser keeps its own city; only where the riders are and what they do goes over the net (wire.js), through a room for each patch of the city (rooms.js, deploy/room.js), and is made smooth again on arrival (track.js). Loaded after the start, and only where the host says that it has rooms (deploy/stamp.mjs): anywhere else the game is played alone and nobody is told.
+import { Starts } from './starts.js';
 import { Rooms } from './rooms.js'; import { RATE, FLAGS } from './wire.js'; import { me } from './me.js'; import { on } from '../play/bus.js';
 
-/** Does this host have rooms? */
-export const hosted = () => !!document.querySelector('meta[name=rooms]');
 /** `room/` beside the page itself, whatever its address. */
 const address = patch => { const u = new URL(`./room/${patch}`, document.baseURI); u.protocol = u.protocol === 'https:' ? 'wss:' : 'ws:'; u.search = u.hash = ''; return u.href; };
 
@@ -14,11 +13,19 @@ export class Together {
   constructor(G) {
     this.G = G; this.deed = ''; this.count = 0; this.away = null; this.rang = undefined;
     this.rooms = new Rooms({ url: address, rider: () => me });
-    for (const what of ['finger', 'trick']) on(what, () => this.does(what)); on('air', () => this.does('hop')); on('inside', e => { this.away = e.on ? 'inside' : null; }); on('interview', e => { this.away = e.on ? 'inside' : null; });
+    this.starts = new Starts(G, this.rooms);
+    for (const what of ['finger', 'trick']) on(what, () => this.does(what)); on('air', () => this.does('hop')); on('inside', e => { this.away = e.on ? 'inside' : null; }); on('interview', e => {
+      this.away = e.on ? 'inside' : null;
+      if (!e.on && G.foot?.active) this.arrive();
+    });
     addEventListener('me', () => { clearTimeout(this.soon); this.soon = setTimeout(() => this.rooms.changed(), 400); }); this.clock = setInterval(() => this.tell(), 1000 / RATE); addEventListener('pagehide', () => this.rooms.leave());
   }
   does(what) { this.deed = what; this.count = this.count + 1 & 31; }
-  tell() { const s = this.self(); if (s) this.rooms.tell(s); }
+  arrive() { this.starts.enter(); this.tell(); }
+  tell() {
+    const waiting = this.starts.waiting(), s = this.self();
+    if (s) this.rooms.tell(s, waiting);
+  }
   /** Where the rider of this page is, as put() of wire.js wants it. Heights are those of the flat town, like all heights in the game. */
   self() {
     const { bike, foot, pigeon, below } = this.G, H = bike.hero, rang = H?.ring; if (rang !== this.rang) { if (this.rang !== undefined || rang) this.does('bell'); this.rang = rang; }
@@ -62,4 +69,8 @@ export class Together {
   /** Everybody else to be seen now: see() of rooms.js. */
   see(out) { return this.rooms.see(out); }
 }
-export const start = G => hosted() ? G.together = new Together(G) : null;
+export function start(G) {
+  G.together = new Together(G);
+  G.together.arrive();
+  return G.together;
+}

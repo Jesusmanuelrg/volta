@@ -5,7 +5,7 @@ import { phone, plainColour } from './lean.js';
 import { U, clamp, lerp } from './data.js';
 import { marks } from './horizon-marks.js';
 import { RIDE, FINE, FINE_W, rowsOf, rimAt } from './outline.js';
-import { MASK, GROUND, IN_TOWN, ON_GROUND } from './cells.js';
+import { MASK, GROUND, IN_TOWN, GROUND_TOWN } from './cells.js';
 import { SIDE } from './city.js';
 import { WOODS_GROUND, woodUniforms } from './green/woods.js';
 import { aloof, FLAT } from './land.js'; import './light/chunks.js'; // its haze must be in place before it is changed here
@@ -76,11 +76,11 @@ export class Horizon {
       rep('vertexShader', [['#include <common>', '#include <common>\nvarying vec3 vHw; ' + (vert.pars || '')], ['#include <beginnormal_vertex>', vert.normal || '#include <beginnormal_vertex>'], ['#include <begin_vertex>', (vert.pos || '#include <begin_vertex>') + '\nvHw = (modelMatrix * vec4(transformed, 1.)).xyz;']]);
       if (m.defines.SKY_WATER) rep('fragmentShader', [['#include <lights_fragment_maps>', '#include <water_fragment_maps>']]);
       if (frag.alpha) rep('fragmentShader', [['#include <opaque_fragment>', `#include <opaque_fragment>\ngl_FragColor.a = ${frag.alpha};`]]);
-      rep('fragmentShader', [['#include <common>', `#define HZ_OWN\n#include <common>\nvarying vec3 vHw; uniform sampler2D tFine, tRoad, tCoarse, tLight; uniform vec4 uF, uB, uR; ${TOWN} uniform float uNight, uT, uWet, uLamp, uAir; ${srgb} ${HASH} ${WARM} ${SUN} ${frag.pars || ''}\nfloat hR, hM; vec3 hE, hN; float hS;`], ['#include <color_fragment>', `hR = .92; hM = 0.; hE = vec3(0.); hN = vec3(0.); hS = 1.;\n${frag.main}`], ['#include <roughnessmap_fragment>', 'float roughnessFactor = mix(hR, min(hR, .45), uWet * .7);'], ['#include <metalnessmap_fragment>', 'float metalnessFactor = hM;'], ['#include <normal_fragment_maps>', frag.normal || ''], ['#include <emissivemap_fragment>', 'totalEmissiveRadiance += hE;'], ['#include <lights_fragment_end>', `#include <lights_fragment_end>\n{ float q = hS * hzSun(vHw + normalize((vec4(normal, 0.) * viewMatrix).xyz) * 2.2); reflectedLight.directDiffuse *= q; reflectedLight.directSpecular *= q; }`]]); }; m.customProgramCacheKey = () => 'hz-' + name; return m;
+      rep('fragmentShader', [['#include <common>', `#define HZ_OWN\n#include <common>\nvarying vec3 vHw; uniform sampler2D tFine, tRoad, tCoarse, tLight; uniform vec4 uF, uB, uR; ${name === 'ground' ? GROUND_TOWN : TOWN} uniform float uNight, uT, uWet, uLamp, uAir; ${srgb} ${HASH} ${WARM} ${SUN} ${frag.pars || ''}\nfloat hR, hM; vec3 hE, hN; float hS;`], ['#include <color_fragment>', `hR = .92; hM = 0.; hE = vec3(0.); hN = vec3(0.); hS = 1.;\n${frag.main}`], ['#include <roughnessmap_fragment>', 'float roughnessFactor = mix(hR, min(hR, .45), uWet * .7);'], ['#include <metalnessmap_fragment>', 'float metalnessFactor = hM;'], ['#include <normal_fragment_maps>', frag.normal || ''], ['#include <emissivemap_fragment>', 'totalEmissiveRadiance += hE;'], ['#include <lights_fragment_end>', `#include <lights_fragment_end>\n{ float q = hS * hzSun(vHw + normalize((vec4(normal, 0.) * viewMatrix).xyz) * 2.2); reflectedLight.directDiffuse *= q; reflectedLight.directSpecular *= q; }`]]); }; m.customProgramCacheKey = () => 'hz-' + name; return m;
   }
   materials() {
     // ---- the ground: roads, pavements, yards, parks and railways from the two maps
-    this.mGround = this.mat('ground', { roughness: 1 }, { pos: 'vec3 transformed = position; transformed.y -= .15;' }, { pars: `float hB; uniform sampler2D tSlope, tSlopeB; uniform vec2 uStep; ${ON_GROUND} ${WOODS_GROUND}`, main: `vec2 w = vHw.xz; if (onGround(w)) discard; hB = 0.;
+    this.mGround = this.mat('ground', { roughness: 1 }, { pos: 'vec3 transformed = position; transformed.y -= .15;' }, { pars: `float hB; uniform sampler2D tSlope, tSlopeB; uniform vec2 uStep; ${WOODS_GROUND}`, main: `vec2 w = vHw.xz; if (onGround(w)) discard; hB = 0.;
       vec2 fu = (w - uF.xy) * uF.zw, bu = (w - uB.xy) * uB.zw; float px = max(length(dFdx(w)), length(dFdy(w))); vec4 c = texture2D(tCoarse, bu); float inF = step(0., fu.x) * step(fu.x, 1.) * step(0., fu.y) * step(w.y, ${FINE[3]}.), inB = step(0., bu.x) * step(bu.x, 1.) * step(0., bu.y) * step(bu.y, 1.), n1 = hn(w / 37.), n2 = hn(w / 9.), n3 = hn(w / 210.); vec3 col = c.rgb; float wat = smoothstep(.45, .58, c.a), wood = smoothstep(.12, .26, c.a) * smoothstep(.5, .4, c.a), li = texture2D(tLight, bu).r, glow = li;
       if (inB > .5 && inF < .5 && c.a > .82) discard;
       vec2 dx = dFdx(fu), dy = dFdy(fu);

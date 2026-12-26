@@ -13,6 +13,8 @@ The whole city as boxes, its surroundings to about 13 km, then bare land and hil
 
 **The city itself is in it too.** The game builds cells round the rider (`docs/WINDOW.md`) and hides what the horizon has there. Two small pictures say where: `tReady` (one dot a cell, `inTown()` in the shaders) for boxes, trees, lamps and cars, and `tGround` (one dot every 32 m, `onGround()`) for the ground, because a cell at the edge of the city is not full. `horizon.py` looks up the map's own house for every box and stores which cell that house goes with, so a box leaves in the very frame in which its house appears. Run it again after a new map.
 
+**Night lamps.** The local lamp map repeats every five cells (2,560 m) during play. The horizon reads it only where `inTown()` says the cell is ready. Elsewhere it keeps its own lights. The ground shader already uses all 16 texture units, so it reads the same 64 × 64 ready mask from four extra rows at the end of `tGround`. To check at night, look down the Llobregat with `LDN.shot(41.3156, 2.1175, 150, 139, -.32, 62)`: the streets should be lit, not the fields across the river.
+
 Buildings become turned boxes with a height and a kind; rows of like houses join. Missing heights are guessed from neighbours and kind. Hill heights are set by hand (SPOTS in horizon.py) on a 400 m grid. Side streets in suburbs with no mapped houses get invented rows in the worker.
 
 **Look at it.** `node tools/aerial.mjs <tag> [view ...] [--time day|golden|night] [--cam "lat,lon,height,bearing,pitch,fov"]` takes 8 fixed views at 3 hours into `work/aerial/<tag>/`.
