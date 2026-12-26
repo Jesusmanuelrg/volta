@@ -1,10 +1,14 @@
 // People of the library who stand about in Norrsken House with something in their hands: for a shot's `build` in the stage `house` (docs/FILM.md). What they hold goes its own way, a function of the second, and the hand goes to it, so nothing floats between two hands.
 import * as THREE from 'three';
 import { Contact } from './house_light.js';
+import { ARMS } from '../people/head/motion.js';
 import { Sitter } from './sitter.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z),
   RAD = Math.PI / 180,
   CASTS = 5;
+
+/** A hand round a mug of 83 mm: as `mug`, but the fingers close no further than its wall. */
+ARMS.grasp = { ...ARMS.mug, on: undefined, c: [0, 1, 2, 3].map(i => [0.17 + 0.03 * i, 0.47 + 0.03 * i]) };
 
 /** Where a group of people stands whose places are not those of the world: at: a place of theirs -> one of the world, yaw: how far they are turned, radians. */
 const HERE = { at: p => p, yaw: 0 };

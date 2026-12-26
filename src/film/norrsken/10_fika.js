@@ -29,7 +29,7 @@ const HOLDS = { thumb: [0.3, 0.2, 0.15, 0], index: [0.58, 0.66, 0.36, 0], middle
 const down = t => ease((t - RIM + 0.4) / 0.3) * (1 - ease((t - 4.5) / 0.1));
 const guests = async stage => (await import('../guests.js')).guests(
   [
-    { cast: 'dm1', at: [27.6, 6.86], yaw: -30, look: [[-1, [27.3, 1.2, 6.1]], [CUP - 0.2, [27, 1.6, 5.4]]], mood: [[-1, 'politeSmile', 0.8]], do: [[-1, 'overTheTable', 0.75], [CUP + 0.15, 'attentive', 1, 0.6]], arms: [[-1, 'mug', 'R'], [-1, 'hang', 'L'], [CUP + 0.2, 'hang', 'R']], reach: { R: t => [1 - ease((t - CUP - 0.12) / 0.4), given(Math.min(t, CUP + 0.12)), 'palm'] } },
+    { cast: 'dm1', at: [27.6, 6.86], yaw: -30, look: [[-1, [27.3, 1.2, 6.1]], [CUP - 0.2, [27, 1.6, 5.4]]], mood: [[-1, 'politeSmile', 0.8]], do: [[-1, 'overTheTable', 0.75], [CUP + 0.15, 'attentive', 1, 0.6]], arms: [[-1, 'grasp', 'R'], [-1, 'hang', 'L'], [CUP + 0.2, 'hang', 'R']], reach: { R: t => [1 - ease((t - CUP - 0.12) / 0.4), given(Math.min(t, CUP + 0.12)), 'palm'] } },
     { cast: 'nuria', voice: 'Nuria', at: NURIA, yaw: 222, from: WHO - 0.02, look: [[-1, [27.05, 1.5, 5.4]]], mood: [[-1, 'listening', 0.6], [LINE.at + 1.2, 'worry', 0.35]], do: [[-1, 'upright'], [LINE.at + 1.3, 'headTilt', 0.5]], arms: [[-1, 'hang'], [LINE.at + 1, 'open', 'R']], lines },
   ],
   [{ make: async () => (await import('../house_things.js')).mug({ color: 0x24544a }), at: cup, turn: t => [sip(t), -yaw(t) * RAD, 0] }]
@@ -40,12 +40,13 @@ export default {
   id: 'fika', file: '10_fika', beats, set: 'house', grain: 0.6, look: LOOK,
   cam: { hand: 0.35, f: 4, close: 0.05, keys: [{ t: 0, p: [29.3, 1.52, 7.5], look: [26.85, 1.27, 5.25], mm: 33 }, { t: WHO, p: [29.15, 1.5, 7.35], look: [26.85, 1.29, 5.3], mm: 36 }] },
   cuts: [
-    { t: WHO, cam: { hand: 0.3, f: 2.8, fine: 3, close: 0.05, keys: [{ t: 0, p: [27.44, 1.56, 5.9], look: [28.15, 1.46, 4.15], mm: 46 }, { t: 2.55, p: [27.5, 1.56, 5.74], look: [28.15, 1.47, 4.15], mm: 48 }] } },
-    { t: RIM, cam: { hand: 0.3, f: 2.8, fine: 3, close: 0.05, keys: [{ t: 0, p: [28.34, 1.6, 4.4], look: [27.07, 1.565, 5.36], mm: 66 }, { t: 1.5, p: [28.27, 1.6, 4.45], look: [27.07, 1.57, 5.36], mm: 68 }] } },
+    { t: WHO, cam: { hand: 0.3, f: 3.5, fine: 3, close: 0.05, keys: [{ t: 0, p: [27.44, 1.56, 5.9], look: [28.15, 1.46, 4.15], mm: 46 }, { t: 2.55, p: [27.5, 1.56, 5.74], look: [28.15, 1.47, 4.15], mm: 48 }] } },
+    { t: RIM, cam: { hand: 0.3, f: 4, fine: 4, close: 0.05, keys: [{ t: 0, p: [28.34, 1.6, 4.4], look: [27.07, 1.565, 5.36], mm: 66 }, { t: 1.5, p: [28.27, 1.6, 4.45], look: [27.07, 1.57, 5.36], mm: 68 }] } },
   ],
   words: [
     { kind: 'line', who: 'Núria', t: LINE.at, len: 1.0, text: 'Got a minute?' },
-    { kind: 'line', who: 'Núria', t: LINE.at + 1.05, len: 3.6, text: 'We’re trying to work out how a bakery ordered a month’s worth of croissants.' },
+    { kind: 'line', who: 'Núria', t: LINE.at + 1.05, len: 2.1, text: 'We’re trying to work out how a bakery' },
+    { kind: 'line', who: 'Núria', t: LINE.at + 3.2, len: beats * 0.6 - LINE.at - 3.2, hold: 1, text: 'ordered a month’s worth of croissants.' },
   ],
   play: {
     hour: MORNING, floor: 0, crowd: { share: 1.3, take: 3, staff: 0, keep: [[27.6, 7, 1], [28.15, 4.1, 1.0]] }, mirror: [27.3, 1.5, 5],

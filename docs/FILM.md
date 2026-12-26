@@ -116,6 +116,18 @@ Rebuild the four plates together with `node tools/film.mjs plates office_superso
 | `mirror`, `focus` | the place from which steel, glass and eyes mirror the house (left out: the first of the players); round whom the fine shadows fall |
 | `build` | `[async ({ L, scene, room, roomOf, players, THREE }) => ({ root, tick(t, camera), free() }), ...]`: anything else. `room.dress(object)` puts materials of three.js into the light of the room |
 
+More for `build` in this stage, each in a file of its own under `src/film`; a page loads them inside the function, `async s => (await import('../guests.js')).guests(people, things)(s)`:
+
+| | |
+|---|---|
+| `guests.js`: `guests(people, things)` | people of the library who hold things. A thing goes its own way (`at`, `turn`: functions of the second) and `reach` leads the hand to it, so nothing floats between two hands |
+| `climb.js`: `climb(stretches)` | Rosie on a stair: `falls` says when and where each foot comes down |
+| `steam.js`: `steam({ at })`, `lamps(list)` | steam over a cup; film lamps that light faces and things but not the house |
+| `shift.js`: `shift(name, from, to)` | moves a thing of the house for one shot |
+| `swum.js`: `swum()` | towel and wet hair |
+
+**The roof in the town (`['terrace', {...}]`).** `src/film/terrace.js` sets floor 5 of the baked house on the house that stands in the town, so one flight leads from a mug on the roof out over the beach (`roof`, `end`). Its light is written as tracks (`day`, `lamp`, `sun`, `glow`, `room`) beside the shot's own `time`. `norrsken/party.js` has the people and their mugs for both shots: `party(sun, from)`.
+
 A camera outside the front door (z > 27.4) brings the street front along. `check` tells when the lens or somebody goes through a wall, and when two people stand in one another.
 
 **One table for words.** `lines` of a shot in `tools/score2.cut.json`: who says what, from which second, how long at most. `tools/score2.py` leaves the places for the voices there, the subtitles read it, and

@@ -31,6 +31,8 @@ export const ROSIE = round('rosie', 172, { high: 0.012, arm: 1.96 }),
 const mugOf = q => ({ make: async () => (await import('../mug.js')).mug({ coffee: true }), at: t => { const p = q.mug(t); return [p[0], p[1] - 0.05, p[2]]; }, turn: () => [0, q.turn, 0] });
 /** The round a mug makes in the hand of the hero. */
 const HOLDS = { thumb: [0.3, 0.2, 0.15, 0], index: [0.58, 0.66, 0.36, 0], middle: [0.62, 0.7, 0.4, 0], ring: [0.66, 0.74, 0.42, 0], little: [0.74, 0.82, 0.42, 0] };
+/** Where the middle of a hand is that holds a mug: its wall lies in the palm. */
+export const beside = ([x, y, z], yaw, k = 0.024) => [x + Math.cos(yaw * RAD) * k, y, z + Math.sin(yaw * RAD) * k];
 /** What `terrace` (src/film/terrace.js) takes, for a shot whose first second is second `from` of `roof`. sun: bearing and height, as the shot's own. */
 export const party = (sun, from = 0) => {
   const at = f => t => f(t + from),
@@ -48,7 +50,7 @@ export const party = (sun, from = 0) => {
     },
     lamps: [{ at: [23.9, 21.9, 1.9], to: [20.7, 20.9, 2.7], color: 0xffcf9c, k: shifted([[0, 11], [LIFT, 11], [LIFT + 1.2, 0]]), angle: 0.6 }],
     lead: { who: 'rosie', at: ROSIE.at, y: FLOOR, yaw: ROSIE.yaw, look: [[-9, [21.2, 20.95, 2.6], 0.15], [CHEERS + 0.45 - from, [24.5, 21.2, 2.4], 0.15, 0.5]], pose: { smile: 1.15, squint: 0.15, open: 0.25 }, hands: { R: { grip: HOLDS, point: [7.6, 4.7, -3.2], at: seconds.map(t => [t, at(ROSIE.mug)(t)]), palm: [[0, [-r[0] + f[0] * 0.1, 0.05, -r[2] + f[2] * 0.1]]], fingers: [[0, [f[0] * 0.95 - r[0] * 0.1, 0.35, f[2] * 0.95 - r[2] * 0.1]]], pole: [[0, [r[0] * 0.8 - f[0] * 0.2, -1, r[2] * 0.8 - f[2] * 0.2]]] } } },
-    people: GUESTS.map(q => ({ cast: q.cast, at: q.at, y: FLOOR, yaw: q.yaw, look: [[-9, [MIDDLE[0], 21.0, MIDDLE[1]]], [CHEERS + 0.4 - from, [23.5, 21.3, 2.6]]], mood: [[-9, 'smile', 0.85], [CHEERS - from, 'delight', 0.95]], do: [[-9, 'attentive', 0.6]], arms: [[-9, 'mug', 'R'], [-9, 'hang', 'L']], reach: { R: t => [1, at(q.mug)(t), 'palm'] } })),
+    people: GUESTS.map(q => ({ cast: q.cast, at: q.at, y: FLOOR, yaw: q.yaw, look: [[-9, [MIDDLE[0], 21.0, MIDDLE[1]]], [CHEERS + 0.4 - from, [23.5, 21.3, 2.6]]], mood: [[-9, 'smile', 0.85], [CHEERS - from, 'delight', 0.95]], do: [[-9, 'attentive', 0.6]], arms: [[-9, 'grasp', 'R'], [-9, 'hang', 'L']], reach: { R: t => [1, beside(at(q.mug)(t), q.yaw), 'palm'] } })),
     things: [...GUESTS, ROSIE].map(q => mugOf({ ...q, mug: at(q.mug) })),
   }];
 };

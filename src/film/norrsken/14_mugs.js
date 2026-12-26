@@ -19,7 +19,7 @@ const held = [25.3, 1.2, 11.48];
 const guests = async stage => {
   const { guests } = await import('../guests.js'), { mug, mugs } = await import('../mug.js');
   return guests(
-    [{ cast: 'f02', at: [25.12, 9.9], yaw: -90, look: [[-1, LENS]], mood: [[-1, 'noComment', 0.25]], do: [[-1, 'upright', 0.6]], arms: [[-1, 'hang'], [CLINK - 0.75, 'mug', 'R', { seconds: 0.3 }], [CLINK + 0.15, 'hang', 'R', { seconds: 0.4 }]], blink: [], reach: { R: t => { const p = last(t), k = Math.min(1, Math.max(0, (t - CLINK + 0.62) / 0.2)) * (1 - Math.min(1, Math.max(0, (t - CLINK - 0.12) / 0.3))); return [k, [p[0], p[1] + 0.05, p[2]], 'palm']; } } }],
+    [{ cast: 'f02', at: [25.12, 9.9], yaw: -90, look: [[-1, LENS]], mood: [[-1, 'noComment', 0.25]], do: [[-1, 'upright', 0.6]], arms: [[-1, 'hang'], [CLINK - 0.75, 'grasp', 'R', { seconds: 0.3 }], [CLINK + 0.15, 'hang', 'R', { seconds: 0.4 }]], blink: [], reach: { R: t => { const p = last(t), k = Math.min(1, Math.max(0, (t - CLINK + 0.62) / 0.2)) * (1 - Math.min(1, Math.max(0, (t - CLINK - 0.12) / 0.3))); return [k, [p[0], p[1] + 0.05, p[2] - 0.024], 'palm']; } } }],
     [
       { make: () => mugs(MUGS), at: () => [0, 0, 0] },
       { make: () => mug(), at: last, turn: () => [0, LAST[3], 0], from: CLINK - 0.6 },
