@@ -20,3 +20,10 @@ export function dive(goal, stops, step = .1) {
   for (let i = 0; i <= K; i++) { const t = T[0] + (T[n] - T[0]) * i / K, u = along(t); keys.push({ t, p, look, mm: Math.exp(mm(u)), roll: roll(u) }); }
   return keys;
 }
+
+/** Where a spot of the city stands in the picture at second t, [across, down] from 0 to 1, for camera keys made by dive(). */
+export const onto = (keys, spot) => t => {
+  const { p, look } = keys[0], i = Math.max(1, keys.findIndex(k => k.t >= t)), a = keys[i - 1], b = keys[i], u = Math.min(1, Math.max(0, (t - a.t) / (b.t - a.t))), mm = a.mm + (b.mm - a.mm) * u, roll = (a.roll + (b.roll - a.roll) * u) * RAD;
+  const o = p(t), q = look(t), f = q.map((v, k) => v - o[k]), l = Math.hypot(...f), n = f.map(v => v / l), h = Math.hypot(n[0], n[2]), right = [-n[2] / h, 0, n[0] / h], up = [-n[1] * n[0] / h, h, -n[1] * n[2] / h], d = spot.map((v, k) => v - o[k]), dot = v => v[0] * d[0] + v[1] * d[1] + v[2] * d[2], z = Math.max(1, dot(n)), x = dot(right) / z * mm, y = dot(up) / z * mm;
+  return [.5 + (x * Math.cos(roll) - y * Math.sin(roll)) / 36, .5 - (y * Math.cos(roll) + x * Math.sin(roll)) / 20.25];
+};
