@@ -3,7 +3,7 @@
 The note that never moves is the note of the beep at the gate.
 """
 import numpy as np
-from score2_band import R, bowed, brass, drum, ease, harp, pizz, plate, roll, spicc, timpani
+from score2_band import R, bowed, brass, drum, harp, pizz, plate, roll, spicc, timpani
 from score3_band import choir, organ
 
 RUNS = (
@@ -83,7 +83,9 @@ class Morning:
         self.desk.put('choir', choir((45, 52, 57, 61, 64, 69, 73, 76), n * self.B - .03, .8, swell=lambda u: .75 + .4 * u), a)
         for m, v in ((33, .9), (45, .8), (64, .5), (69, .5), (73, .5), (76, .5), (81, .55), (88, .4)):
             self.bow(a, m, n - .06, v, (m % 5 - 2) / 5, attack=.10, release=.12, swell=lambda u: .6 + .6 * u)
-        self.desk.put('cymbals', plate(2.4, .5), a, .8)
+        self.desk.put('cymbals', plate(2.4, .5), a, 1)
+        for m in (57, 61, 64, 69, 73, 76, 81):
+            self.desk.put('high', spicc(m, 1), a, 1.6, (m % 5 - 2) / 5)
 
     def pedrera(self):
         """The warriors on the roof: low brass, and on drums and horns the rhythm that the gate will beep later."""
@@ -132,15 +134,17 @@ class Morning:
         cue = lambda name: self.table.cue('zoom', name)
         tip, rush, end = cue('tip'), cue('rush'), cue('stop3')
         for m in (74, 81, 86, 93):
-            self.bow(tip + .3, m, rush - tip - .3, .5, (m % 5 - 2) / 4, attack=.10, release=.05, tremolo=12, swell=lambda u: .4 + .9 * u)
+            self.bow(tip + .3, m, rush - tip - .42, .5, (m % 5 - 2) / 4, attack=.10, release=.05, tremolo=12, swell=lambda u: .4 + .9 * u)
         falls = ((rush, cue('stop1')), (cue('stop1') + .5, cue('stop2')), (cue('stop2') + .5, end))
         for part, ((a, b), notes) in enumerate(zip(falls, RUNS)):
             steps = int(round((b - a) * 8))
-            for k in range(steps):
+            self.strike(a, notes[-1] - 24, 1)
+            self.desk.put('cymbals', plate(.9, .9), a, .9)
+            for k in range(steps - 1):
                 m, v, pan = notes[int(k * len(notes) / steps)], .55 + .4 * k / steps, .6 * np.cos(np.pi * k / steps)
                 for up, g in ((0, 1), (-12, .9), (-24, .6)):
                     if m + up >= 43:
-                        self.desk.put('high' if m + up >= 55 else 'low', spicc(m + up, v), a + k / 8, g, pan)
+                        self.desk.put('high' if m + up >= 55 else 'low', spicc(m + up, v), a + k / 8, g * (1 if k else 2.2), pan)
             for k, m in enumerate((notes[0], notes[2], notes[4])):
                 self.bow(a, m, b - a - .02, .8, -.5 + .5 * k, players=5, attack=.02, release=.03, bend=lambda u, k=k: -(11 + 2 * k) * u ** 1.7, swell=lambda u: .5 + .8 * u)
             self.desk.put('bones', brass([(0, notes[0] - 36, (b - a) * .5, .7), ((b - a) * .5, notes[-1] - 24, (b - a) * .5, 1)], self.B, edge=.82, vib=0, breath=.03), a, .26, .2)

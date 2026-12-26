@@ -4,7 +4,8 @@ import re
 import subprocess
 import wave
 import numpy as np
-from score2_band import R, SR, both, db, ease, hp, hz, ring, shape
+from score2_band import SR, both, db, ease, hp, shape
+from score2_proof import weigh
 
 TAIL = 8.0
 
@@ -69,13 +70,24 @@ class Desk:
         sound[..., -k:] *= ease(np.arange(k) / k)[::-1]
         self.put(name, sound, beat, gain, pan)
 
-    def seconds_of(self, beat):
-        return beat * self.beat
-
 
 def window(clock, a, b, rise=.02, fall=.02):
     """1 between the seconds a and b, 0 elsewhere; it opens before a and closes after b."""
     return ease((clock - a + rise) / rise) * ease((b + fall - clock) / fall)
+
+
+def to_loudness(x, clock, table, targets):
+    """Brings each shot to its own loudness in LUFS, on the cut. targets: a number, or (from, to) for a slope over the shot."""
+    B, points = table.beat, []
+    for s in table.shots:
+        a, b = s['at'] * B, (s['at'] + s['beats']) * B
+        first, last = targets[s['id']] if isinstance(targets[s['id']], tuple) else (targets[s['id']],) * 2
+        k = slice(int(a * SR), int(b * SR))
+        sloped = x[:, k] * db(np.linspace(first - last, 0, k.stop - k.start))
+        now = -.691 + 10 * np.log10(np.mean(np.sum(weigh(sloped, SR) ** 2, 0)) + 1e-12)
+        gain = 0 if now < -80 else (first + last) / 2 - now
+        points += [(a + .012, gain + first - last), (b - .012, gain)]
+    return x * curve(clock, points)
 
 
 def curve(clock, points):
@@ -162,8 +174,8 @@ def limit(x, top):
     return x * (1 - np.interp(np.arange(m), np.arange(len(out)) * k + k / 2, out))
 
 
-def master(mix, path, lufs=-14.0, top=-1.6):
-    """Brings the mix to its loudness and writes it. Returns (loudness, true peak, range) and the gain that was used."""
+def master(mix, path, lufs=-14.0, top=-2.5):
+    """Brings the mix to its loudness and writes it; `top` leaves room for what mp3 and AAC add to the peaks. Returns (loudness, true peak, range) and the gain that was used."""
     loud = np.sort(np.abs(mix).max(0))[int(mix.shape[1] * .9995)]
     bent = np.tanh(mix / loud * 1.05) / np.tanh(1.05)
     gain = .6
