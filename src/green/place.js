@@ -3,13 +3,13 @@
 import { hash, clamp, lerp } from '../data.js';
 import { noise } from './grow.js';
 // what each kind measures at scale 1: height, and how far the crown reaches towards the houses (street planes lean the other way)
-export const SIZE = { 'plane_tree/0': [20, 8], 'plane_tree/1': [16.5, 4.4], 'plane_tree/2': [15.5, 4], 'plane_tree/3': [7.5, 2.4], 'nettle_tree/0': [10, 4.3], 'tipuana/0': [10.5, 6.2], 'pagoda_tree/0': [9.5, 4.1], 'lime_tree/0': [11.5, 4.1], 'palm/0': [11.7, 3.5], 'palm/1': [15.5, 1.8], 'stone_pine/0': [11, 5.6], 'cypress/0': [11, 1.1], 'jacaranda/0': [8.5, 4], 'orange_tree/0': [3.9, 1.5], 'poplar/0': [15, 3.6], 'holm_oak/0': [8.5, 4.2] };
+export const SIZE = { 'plane_tree/0': [20, 8], 'plane_tree/1': [16.5, 4.4], 'plane_tree/2': [15.5, 4], 'plane_tree/3': [7.5, 2.4], 'nettle_tree/0': [10, 4.3], 'tipuana/0': [10.5, 6.2], 'pagoda_tree/0': [9.5, 4.1], 'lime_tree/0': [11.5, 4.1], 'palm/0': [11.7, 3.5], 'palm/1': [15.5, 1.8], 'stone_pine/0': [11, 5.6], 'cypress/0': [11, 1.1], 'jacaranda/0': [8.5, 4], 'orange_tree/0': [3.9, 1.5], 'poplar/0': [15, 3.6], 'holm_oak/0': [8.5, 4.2], 'palm/2': [9.7, 1.9] };
 /** The species groups of the map, in order: shapes, heights when small, middle and large, and the range of green (0 cool and dark, 1 warm and light). A point of kind tree has v = group * 10 + size. */
 export const GROUPS = [
   null, // 0: other, chosen by street or by grove
   { k: ['plane_tree/1', 'plane_tree/2'], h: [7.5, 13.5, 17], t: [.3, 1] }, { k: ['nettle_tree/0'], h: [5.5, 9, 12], t: [.2, .7] }, { k: ['tipuana/0'], h: [6, 9.5, 12.5], t: [.4, 1] }, { k: ['pagoda_tree/0'], h: [5.5, 8.5, 11.5], t: [0, .5] },
   { k: ['lime_tree/0'], h: [5.5, 9, 12.5], t: [.3, .9] }, { k: ['palm/0', 'palm/1'], h: [7, 11.5, 16], t: [.3, .8] }, { k: ['stone_pine/0'], h: [6.5, 10.5, 14], t: [.3, .9] }, { k: ['cypress/0'], h: [6, 10, 14], t: [.1, .6] }, { k: ['jacaranda/0'], h: [5, 7.5, 10.5], t: [.3, .8] }, { k: ['orange_tree/0'], h: [3, 3.8, 4.6], t: [.2, .7] },
-  { k: ['pagoda_tree/0'], h: [5.5, 8.5, 12], t: [.6, 1] }, { k: ['pagoda_tree/0'], h: [4.5, 7, 9.5], t: [.1, .4] }, { k: ['poplar/0'], h: [8, 14, 20], t: [.2, .8] }, { k: ['holm_oak/0'], h: [5, 7.5, 11], t: [.1, .6] }, { k: ['nettle_tree/0'], h: [6, 10.5, 15], t: [0, .3] },
+  { k: ['pagoda_tree/0'], h: [5.5, 8.5, 12], t: [.6, 1] }, { k: ['pagoda_tree/0'], h: [4.5, 7, 9.5], t: [.1, .4] }, { k: ['poplar/0'], h: [8, 14, 20], t: [.2, .8] }, { k: ['holm_oak/0'], h: [5, 7.5, 11], t: [.1, .6] }, { k: ['nettle_tree/0'], h: [6, 10.5, 15], t: [0, .3] }, { k: ['palm/2'], h: [7.6, 9.2, 11.4], t: [.35, .85] },
 ];
 export const KINDS = Object.keys(SIZE);
 /** Distance to the nearest wall, up to r metres. */

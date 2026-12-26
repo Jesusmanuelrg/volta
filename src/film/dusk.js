@@ -7,10 +7,10 @@ const ANTON = "Anton, 'Archivo Narrow', 'Arial Narrow', sans-serif", CABIN = "Ca
 /** 0 to 1, fast at first and then ever slower, in d seconds. */
 const settle = (t, d) => { const u = clamp(t / d, 0, 1); return u >= 1 ? 1 : 1 - 2 ** (-9 * u); };
 
-/** Letters of one line from x on, their feet at y, f pixels high; lifted by `low` and shown from the top down as far as k. */
+/** Letters of one line from x on, their feet at y, f pixels high; at first `low`, and shown from the top down as far as k. Their soft shadow comes with them, whole: cut off with the letters it would leave an edge in the picture. */
 function line(g, s, x, y, f, k) {
-  g.save(); const w = g.measureText(s).width, low = (1 - k) * f * .42; if (k < 1) { g.beginPath(); g.rect(x - f, y - CAP * f - f, w + 2 * f, f + (CAP + .3) * f * k); g.clip(); } g.translate(0, low);
-  g.shadowColor = 'rgba(18, 4, 31, .72)'; g.shadowBlur = f * .2; g.shadowOffsetY = f * .06; g.fillStyle = '#1c0730'; g.fillText(s, x, y + f * .018); g.shadowColor = 'transparent';
+  const w = g.measureText(s).width, low = (1 - k) * f * .42, aside = x + w + 3 * f; g.save(); g.globalAlpha *= k; g.shadowColor = 'rgba(18, 4, 31, .8)'; g.shadowBlur = f * .22; g.shadowOffsetX = aside; g.shadowOffsetY = f * .06; g.fillStyle = '#000'; g.fillText(s, x - aside, y + low); g.restore();
+  g.save(); if (k < 1) { g.beginPath(); g.rect(x - f, y - CAP * f - f, w + 2 * f, f + (CAP + .3) * f * k); g.clip(); } g.translate(0, low); g.fillStyle = '#1c0730'; g.fillText(s, x, y + f * .018);
   const c = g.createLinearGradient(0, y - CAP * f, 0, y); for (const q of SKY) c.addColorStop(...q); g.fillStyle = c; g.fillText(s, x, y); g.restore();
 }
 
