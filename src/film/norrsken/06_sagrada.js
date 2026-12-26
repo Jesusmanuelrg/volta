@@ -9,7 +9,7 @@ const at = (from, far, y) => [362 + far * Math.sin(from * Math.PI / 180), y, -18
 const first = p(0), ahead = look(0).map((v, i) => first[i] + (v - first[i]) * 62 / Math.hypot(...look(0).map((w, k) => w - first[k])));
 export default {
   id: 'sagrada', file: '06_sagrada', beats, ...LOOK, sun: morning(), ev: .2, take: 2, sea: 1, cells: { reach: 3600, max: 150 }, centre: [1520, 1990],
-  build: [aloft()],
+  build: [aloft(), ['openSea']],
   words: [over('sagrada', 'all of this', { kept: 7, until: cue('sagrada', 'cross') })],
   cam: { f: 0, fine: 2, hand: .06, keys: [
     { t: 0, p: at(50, 64, 82), look: [366, 150, -1846], mm: 19, roll: 5 },
