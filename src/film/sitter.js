@@ -5,15 +5,19 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), SIDES = ['L', 'R'
 
 /** A person of the library at a table, close to the lens, whose hands can lie on things. Everything of Resident, and:
  * lang and lips of a line: its language, and how it is spoken if that is not how it is written ("one forty four");
- * reach: { L, R }: functions of time -> [how far 0..1, place of the wrist in the world]. An arm of the score without `on` keeps that place exactly, one with `on` is drawn to the table. */
+ * reach: { L, R }: functions of time -> [how far 0..1, place in the world, part of the hand that is to be there: 'wrist', 'palm' (where a hand holds things), 'tip' (of the index) or 'tips' (between index and ring finger)].
+ * An arm of the score without `on` keeps that place exactly, one with `on` is drawn to the table. */
 export class Sitter extends Resident {
   /** spot: (who or place, t) -> a point of the world; a point with `face: true` is somebody's face, and the eyes wander over it. */
   set(t, spot) {
     const { drive } = this.one, { q } = this, about = { seat: q.sit, table: q.sit ? .74 : 0, seed: q.seed };
     this.face.updateWorldMatrix(true, false); this.part ||= this.study(spot, about); drive.show(this.part, t, about);
     const far = SIDES.map(k => q.reach?.[k]?.(t)); if (!far.some(r => r?.[0])) return;
-    drive.show(this.part, t, { ...about, more: { at: far.map((r, i) => r?.[0] ? this.wrist(i).lerp(V(...drive.toOwn(r[1].toArray())), r[0]).toArray() : null) } });
+    const free = far.map((_, i) => this.wrist(i)), goal = far.map(r => r?.[0] ? V(...drive.toOwn(r[1].toArray())) : null);
+    for (let round = 0; round < 4; round++) drive.show(this.part, t, { ...about, more: { at: goal.map((g, i) => g && free[i].clone().lerp(this.wrist(i).add(g).sub(this.place(i, far[i][2])), far[i][0]).toArray()) } });
   }
+  /** Where a part of the hand is now, in the person's own space. */
+  place(i, part = 'wrist') { const own = p => V(...this.one.drive.toOwn(p.toArray())), k = SIDES[i]; return part === 'wrist' ? this.wrist(i) : own(part === 'palm' ? this.palm(k) : part === 'tip' ? this.tip(k, 1) : this.tip(k, 1).add(this.tip(k, 2)).add(this.tip(k, 3)).divideScalar(3)); }
   /** The score, told from where the eyes are while sitting: heads turn too far down when they are thought to be those of somebody who stands. */
   study(spot, about) {
     const { drive } = this.one, { q } = this, places = {}, look = q.look.map(([s, who, ...more], i) => { const p = spot(who, s); places['p' + i] = { at: drive.toOwn(p.toArray()), face: !!p.face }; return [s, 'p' + i, ...more]; });

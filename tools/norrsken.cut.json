@@ -94,7 +94,7 @@
    "beats": 30,
    "title": "The interview at Remotely",
    "who": "interview",
-   "cues": { "ticket": 0.5, "tap": 6.5, "list": 7.5, "move": 8.75, "move2": 9.25, "pick": 10, "hired": 20, "mug": 21.25 },
+   "cues": { "ticket": 0.5, "tap": 5.5, "list": 7.5, "move": 8.75, "move2": 9.25, "pick": 10, "hired": 20, "mug": 21.25 },
    "lines": [
     {
      "id": "n1",
