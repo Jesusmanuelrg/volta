@@ -48,6 +48,8 @@ export const PROPS = {
   heaven, flare, trail, burst, breath, fairLights,
   /** The stairs of a metro mouth with the man who climbs them (way_mouth.js). */
   mouth: async (...a) => (await import('./way_mouth.js')).mouth(...a),
+  /** The roof of Norrsken House with people on it, seen from the town (terrace.js). */
+  terrace: async (...a) => (await import('./terrace.js')).terrace(...a),
   /** Only the lead, white on black: a mask for `over` in plates.js. */
   matte: async (...a) => (await import('./plates.js')).matte(...a),
   /** A ramp of planks from one place to another: from, to: [x, y, z] of its middle line, wide in metres. */

@@ -1,0 +1,76 @@
+// The roof of Norrsken House as the game has it (src/norrsken, floor 5), set on the house that stands in the town, so that one flight can lead from a table on it out over the beach: for a shot's `build` in the town, ['terrace', {...}]. Places are metres of the house, as in the stage `house` (docs/FILM.md).
+import * as THREE from 'three';
+import { H } from '../land.js';
+import { load } from '../norrsken/load.js';
+import { Daylight, hours } from '../norrsken/daylight.js';
+import { FRAME, toOwn, toWorld } from '../norrsken/plan.js';
+import { HOUSE } from '../norrsken/skin.js';
+import { troupe } from './guests.js';
+import { Lead } from './house_people.js';
+import { track } from './track.js';
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z),
+  RAD = Math.PI / 180;
+
+let kept = null;
+const roof = () => (kept ??= load().then(house => ({ house, daylight: new Daylight(house) })));
+
+/** o: { sun: [bearing, height] in degrees, as the shot's own; light: { day, lamp, sun, glow, room }: how bright, each a value or [[t, value], ...]; people, things: as in guests.js; lead: Rosie, as in the stage `house` }. */
+export async function terrace(L, o) {
+  const { house, daylight } = await roof(),
+    root = new THREE.Group(),
+    [ox, oz] = [FRAME.x, FRAME.z],
+    up = H(ox, oz) + L.streets.height(ox, oz),
+    was = Object.fromEntries(['uDay', 'uLamp', 'uGlow', 'uRoom', 'uSunC', 'uSun', 'uShadeOn', 'tShade', 'uTime'].map(k => [k, HOUSE[k].value?.clone && k !== 'tShade' ? HOUSE[k].value.clone() : HOUSE[k].value]));
+  const [az, el] = o.sun.map(v => v * RAD),
+    d = V(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el)),
+    [c, s] = [Math.cos(FRAME.yaw), Math.sin(FRAME.yaw)];
+  hours.terrace = { ...hours.golden, dir: [d.x * c + d.z * s, d.y, d.z * c - d.x * s] };
+  house.group.position.set(0, 0, 0);
+  house.group.rotation.set(0, 0, 0);
+  daylight.beach.visible = false;
+  daylight.sun(L.renderer, 'terrace');
+  HOUSE.uShadeOn.value = 1;
+  house.group.position.set(ox, up, oz);
+  house.group.rotation.y = -FRAME.yaw;
+  for (const [id, l] of house.levels) l.group.visible = id === 5 || id === 8;
+  root.add(house.group);
+  house.group.updateMatrixWorld(true);
+
+  /** The game lifts what stands on the ground by the height of the land under it; a place here is told without that. */
+  const frame = { at: ([x, y, z]) => { const [a, b] = toWorld(x, z); return [a, y + up - H(a, b), b]; }, yaw: FRAME.yaw },
+    named = new Map(),
+    lead = o.lead ? await new Lead(own(o.lead, frame), 0).load() : null;
+  if (lead) { root.add(lead.root); named.set('rosie', lead); }
+  const T = await troupe(o.people ?? [], o.things ?? [], { renderer: L.renderer, scene: root, named, frame });
+  root.add(T.root);
+  const light = Object.fromEntries(Object.entries({ day: [1, 0.9, 0.85], lamp: 1, sun: [5, 3, 1.4], glow: 1.1, room: 0.5, ...o.light }).map(([k, v]) => [k, track(v)])),
+    eye = new THREE.PerspectiveCamera(),
+    spot = who => (Array.isArray(who) ? V(...frame.at(who)) : V(...frame.at([0, 0, 0])));
+  root.userData.tick = t => {
+    L.film.eye.at(t, eye);
+    const [x, z] = toOwn(eye.position.x, eye.position.z);
+    HOUSE.uEye.value.set(x, eye.position.y + (eye.userData.hold ?? 0) - up, z);
+    HOUSE.uTime.value = t;
+    HOUSE.uDay.value.fromArray(light.day(t));
+    HOUSE.uSunC.value.fromArray(light.sun(t));
+    HOUSE.uLamp.value = light.lamp(t);
+    HOUSE.uGlow.value = light.glow(t);
+    HOUSE.uRoom.value = light.room(t);
+    lead?.set(t, spot, eye.position);
+    T.tick(t, eye.position);
+  };
+  root.dispose = () => {
+    T.free();
+    lead?.free();
+    house.group.removeFromParent();
+    for (const [k, v] of Object.entries(was)) HOUSE[k].value = v;
+  };
+  return root;
+}
+/** What is written in metres of the house, in those of the world. */
+function own(q, frame) {
+  const at = v => t => frame.at(v(t)),
+    way = v => t => { const [x, y, z] = v(t), [c, s] = [Math.cos(frame.yaw), Math.sin(frame.yaw)]; return [x * c - z * s, y, x * s + z * c]; },
+    [x, y, z] = frame.at([q.at[0], q.y, q.at[1]]);
+  return { ...q, at: [x, z], y, yaw: q.yaw + frame.yaw / RAD, hands: Object.fromEntries(Object.entries(q.hands ?? {}).map(([side, h]) => [side, { ...h, at: at(track(h.at)), palm: way(track(h.palm)), fingers: way(track(h.fingers)), ...(h.pole ? { pole: way(track(h.pole)) } : {}) }])) };
+}
