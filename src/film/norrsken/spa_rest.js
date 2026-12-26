@@ -1,0 +1,201 @@
+// Who and what is in the spa: Rosie on her couch, the mug of Remotely and her phone on the ledge behind her, and one swimmer far off. Used only by 13_spa.js.
+import * as THREE from 'three';
+import { hash } from '../../data.js';
+import { Hero } from '../../hero.js';
+import { carry, solve } from '../../hero/acts.js';
+import { Face } from '../../hero/face.js';
+import { fabric } from '../../hero/skin.js';
+import { colours, swimwear } from '../../norrsken/swimwear.js';
+import { gait } from '../../play/gait.js';
+import { rbox } from '../../shapes.js';
+import { drawn } from '../house_things.js';
+import { mug } from '../mug.js';
+import { smooth } from '../track.js';
+
+const RAD = Math.PI / 180,
+  V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z),
+  E = (x, y, z) => new THREE.Quaternion().setFromEuler(new THREE.Euler(x, y, z, 'YXZ'));
+
+/** Somebody of the game in the swimwear of the game. */
+async function bather(L, person, colour) {
+  const hero = new Hero(null, { person }, fabric());
+  hero.face = await new Face(hero, person).load();
+  const suit = await swimwear(hero);
+  suit.dye(colours[colour]);
+  suit.wear(true);
+  hero.face.renderer = L.renderer;
+  return {
+    hero,
+    suit,
+    free() {
+      suit.dispose();
+      hero.face.dispose();
+      hero.skel.dispose();
+      hero.root.removeFromParent();
+    },
+  };
+}
+
+/** Flat on the back of the couch, which leans by so many degrees; high: the seat above the floor. Everything as in spa.js of the game, but still. */
+function lying(t, high, lean, { turn = 0, nod = 0, tip = 0 } = {}) {
+  const breath = Math.sin(t * 1.35),
+    pose = carry(gait({ t: 1 }), new THREE.Matrix4().makeRotationX((90 - lean) * RAD));
+  pose.hip.set(0, high + 0.15, 0);
+  pose.chest.multiply(E(0.006 * breath, 0, 0));
+  pose.head = pose.chest.clone().multiply(E(nod, turn, tip));
+  for (const [s, m] of [['L', -1], ['R', 1]]) {
+    const foot = pose['foot' + s],
+      hand = pose['hand' + s];
+    foot.p.set(m * 0.105, high + 0.1, -0.79);
+    foot.pole.set(m * 0.12, 1, -0.2);
+    hand.p.set(m * 0.23, high + 0.16, -0.09);
+    hand.pole.set(m * 0.5, -0.2, 0.4);
+    hand.q = null;
+  }
+  return pose;
+}
+
+/** Rosie asleep in the warmth. q: { at: [x, y, z] of the couch's hip, lean, head: { turn, nod, tip }, wakes: the second in which one eye opens, colour }. */
+export const rosie = q => async ({ L, room }) => {
+  const { hero, suit, free } = await bather(L, 'rosie', q.colour ?? 'Atlantic'),
+    { root } = hero,
+    undress = room.dress(root);
+  root.position.set(q.at[0], q.floor, q.at[2]);
+  root.updateMatrixWorld(true);
+  const high = (q.at[1] - q.floor) / root.scale.y;
+  return {
+    root,
+    tick(t) {
+      const open = smooth((t - q.wakes) / 0.13),
+        pose = lying(t, high, q.lean, q.head);
+      pose.face = { smile: 0.42, crook: 0.05, brow: 0, squint: 0, blink: 1, blinkR: 1 - 0.94 * open, look: [0.1, -0.12], at: open > 0 && q.sees ? root.worldToLocal(V(...q.sees)) : undefined };
+      solve(hero.body, pose);
+    },
+    free() {
+      undress();
+      free();
+      suit.mesh.removeFromParent();
+    },
+  };
+};
+
+/** Somebody standing in the water a long way off. */
+export const swimmer = q => async ({ L, room }) => {
+  const { hero, free } = await bather(L, q.who ?? 'fp2', q.colour ?? 'Coral'),
+    undress = room.dress(hero.root);
+  hero.root.position.set(...q.at);
+  hero.root.rotation.y = -q.yaw * RAD;
+  return {
+    root: hero.root,
+    tick(t) {
+      hero.root.visible = t >= q.from && t < q.to;
+      const pose = gait({ t: t * 0.6 + 2 });
+      hero.kit.relax(pose, 0);
+      pose.face = { ...pose.face, smile: 0.2 };
+      solve(hero.body, pose);
+    },
+    free() {
+      undress();
+      free();
+    },
+  };
+};
+
+const W = 0.0665,
+  H = 0.1375;
+/** The face of the phone: the hour of the house in the dark, and the message as the game puts one on the screen. */
+function message(c, w, h) {
+  const night = c.createLinearGradient(0, 0, 0, h);
+  night.addColorStop(0, '#1b2740');
+  night.addColorStop(1, '#0b1020');
+  c.fillStyle = night;
+  c.fillRect(0, 0, w, h);
+  c.textAlign = 'center';
+  c.textBaseline = 'alphabetic';
+  c.fillStyle = '#10307a';
+  c.fillRect(w * 0.045, h * 0.24, w * 0.91, h * 0.5);
+  c.fillStyle = '#ffffff';
+  c.font = `600 ${w * 0.135}px Cabin, sans-serif`;
+  c.fillText('Reception:', w / 2, h * 0.335);
+  c.font = `700 ${w * 0.215}px Cabin, sans-serif`;
+  c.fillText('144 mugs', w / 2, h * 0.485);
+  c.fillText('for you.', w / 2, h * 0.61);
+}
+
+/** Her phone, face up, dark until it hums. q: { at, yaw, hum: second, to: the place it creeps to, in how many seconds }. */
+export const phone = q => async ({ room }) => {
+  await Promise.all(['600 40px Cabin', '700 40px Cabin'].map(f => document.fonts.load(f)));
+  const root = new THREE.Group(),
+    body = new THREE.Mesh(rbox(0.0725, 0.1435, 0.0082, 0.0105, 0x17181c).rotateX(-Math.PI / 2), new THREE.MeshPhysicalMaterial({ color: 0x24262b, roughness: 0.32, metalness: 0.6 })),
+    map = drawn(1024, Math.round((1024 * H) / W), message),
+    glass = new THREE.MeshPhysicalMaterial({ color: 0x050608, roughness: 0.16, specularIntensity: 0.5, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0 }),
+    face = new THREE.Mesh(new THREE.PlaneGeometry(W, H).rotateX(-Math.PI / 2), glass),
+    glow = new THREE.PointLight(0x9fb8ff, 0, 0.7, 2);
+  body.position.y = 0.0041;
+  face.position.y = 0.00855;
+  glow.position.y = 0.05;
+  body.castShadow = body.receiveShadow = true;
+  root.add(body, face, glow);
+  const undress = room.dress(root),
+    lit = face.material,
+    from = V(...q.at),
+    to = V(...q.to);
+  /** Two long hums with a breath between them. */
+  const hums = t => {
+    const u = t - q.hum;
+    return u < 0 ? 0 : u % 0.72 < 0.46 ? smooth((u % 0.72) / 0.03) * smooth((0.46 - (u % 0.72)) / 0.04) : 0;
+  };
+  const way = t => {
+    let s = 0;
+    for (let u = 0; u < Math.min(t - q.hum, q.seconds); u += 1 / 120) s += hums(q.hum + u) / 120;
+    return Math.min(1, s / (q.seconds * 0.62));
+  };
+  return {
+    root,
+    tick(t) {
+      const k = hums(t),
+        i = Math.floor(t * 60);
+      root.position.copy(from).lerp(to, way(t));
+      root.position.x += k * (hash(i, 3) - 0.5) * 0.0011;
+      root.position.z += k * (hash(i, 7) - 0.5) * 0.0011;
+      root.rotation.y = -(q.yaw + way(t) * (q.turns ?? 0) + k * (hash(i, 5) - 0.5) * 0.9) * RAD;
+      const on = smooth((t - q.hum) / 0.09);
+      lit.emissiveIntensity = on * (q.bright ?? 1);
+      glow.intensity = on * (q.glow ?? 0.012);
+    },
+    free() {
+      undress();
+      root.traverse(o => o.geometry?.dispose());
+      map.dispose();
+      glow.dispose();
+    },
+  };
+};
+
+/** The mug of Remotely on its foot. */
+export const cup = q => async ({ room }) => {
+  const root = await mug({ coffee: true });
+  root.position.set(...q.at);
+  root.rotation.y = q.yaw * RAD;
+  return { root, free: room.dress(root) };
+};
+
+/** Lamps of the film beside the light of the bake: [{ p, at, colour, k, angle, reach, soft }]. */
+export const lamps = list => async ({ THREE }) => {
+  const root = new THREE.Group();
+  for (const { p, at, colour = 0xffffff, k = 1, angle = 0.5, reach = 6, soft = 0.8, shade = 0 } of list) {
+    const s = new THREE.SpotLight(colour, k, reach, angle, soft, 2);
+    s.position.set(...p);
+    s.target.position.set(...at);
+    if (shade) {
+      s.castShadow = true;
+      s.shadow.mapSize.set(1024, 1024);
+      s.shadow.camera.near = 0.1;
+      s.shadow.bias = -0.0008;
+      s.shadow.normalBias = 0.006;
+      s.shadow.radius = 5;
+    }
+    root.add(s, s.target);
+  }
+  return { root, free: () => root.traverse(o => o.dispose?.()) };
+};

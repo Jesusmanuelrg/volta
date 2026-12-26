@@ -8,7 +8,8 @@ import { movingDoors } from '../norrsken/doors.js';
 import { houseFront, pane } from '../norrsken/front.js';
 import { DEEP, GROUND, LEVELS, LIFTS, level, revolve, toWorld, turned } from '../norrsken/plan.js';
 import { inSight } from '../norrsken/sight.js';
-import { DEVELOPED, HOUSE } from '../norrsken/skin.js';
+import { mood } from '../norrsken/mood.js';
+import { HOUSE } from '../norrsken/skin.js';
 import { HouseFloors } from '../norrsken/walk.js';
 import { alone } from './office.js';
 import { Contact, RoomLight, Shadows, mirrorOf } from './house_light.js';
@@ -102,7 +103,7 @@ export async function house(L, S) {
   daylight.sun(L.renderer, 'film');
   daylight.set(eyes[0].p, 'film', q.wet ?? 0);
   shadows.aim();
-  Object.assign(L.finish.look, DEVELOPED, { key: level(home).key ?? DEVELOPED.key });
+  Object.assign(L.finish.look, mood(home, eyes[0].p.x, eyes[0].p.z));
 
   // light for whatever is not part of the bake
   const sky = daylight.sky.material.uniforms.sky,
