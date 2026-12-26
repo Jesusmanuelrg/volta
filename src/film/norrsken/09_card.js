@@ -19,7 +19,7 @@ const rosie = through([
 ]);
 export default {
   id: 'card', file: '09_card', beats, set: 'house', grain: 0.6, look: LOOK, ev: 0.28,
-  cam: { hand: 0.35, f: 2.8, fine: 2, close: 0.04, keys: [
+  cam: { hand: 0.35, f: 3.2, fine: 4, close: 0.04, keys: [
     { t: 0, p: [23.3, 1.4, 15.7], look: [23.86, 1.06, 14.88], mm: 44, focus: 1.0 },
     { t: BEEP, p: [23.34, 1.36, 15.62], look: [23.95, 1.03, 14.84], mm: 46, focus: 0.97 },
     { t: 1.7, p: [23.36, 1.35, 15.58], look: [24.12, 1.05, 14.7], mm: 42, focus: 1.1 },

@@ -1,4 +1,3 @@
-// Through the revolving door of the house behind somebody who pushes it. Angles in degrees round its axle, 0 towards +x, growing the way the door turns: 270 is the street, 360 the right-hand glass, 450 the hall. Pure numbers, nothing of the game.
 const RAD = Math.PI / 180,
   AXLE = [17.6, 27.4],
   REST = 330;
@@ -24,8 +23,8 @@ export function through(K) {
 }
 const round = (angle, r) => [AXLE[0] + r * Math.cos(angle * RAD), AXLE[1] - r * Math.sin(angle * RAD)];
 
-/** push: the second at which the hand meets the wing; speed: degrees a second once it goes; behind: how many degrees the lens is behind her. */
-export function revolving({ push, speed, behind }) {
+/** Through the revolving door of the house behind somebody who pushes it. Angles in degrees round its axle, 0 towards +x, growing the way the door turns: 270 is the street, 360 the right-hand glass, 450 the hall. push: the second at which the hand meets the wing; speed: degrees a second once it goes. */
+export function revolving({ push, speed }) {
   const GET = 0.18,
     turn = t => {
       const u = Math.max(0, t - push);
@@ -50,6 +49,5 @@ export function revolving({ push, speed, behind }) {
       palm: t => [-Math.sin(turn(t) * RAD), 0, -Math.cos(turn(t) * RAD)],
       fingers: t => [0.25 * Math.cos(turn(t) * RAD), 1, -0.25 * Math.sin(turn(t) * RAD)],
     },
-    behind,
   };
 }

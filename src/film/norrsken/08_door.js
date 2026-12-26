@@ -48,6 +48,6 @@ export default {
   play: {
     hour: MORNING, floor: 0, crowd: { share: 1.3, take: 3 },
     doors: { turn: door.turn },
-    players: [{ who: 'rosie', way: rosie, look: [[0, [17.8, 1.5, 24]], [out - 0.1, [24.4, 1.4, 13]]], pose: { smile: 0.3 }, hands: { L: { ...door.hand, grip: 'push', k: [[0.12, 0], [PUSH - 0.02, 1], [until, 1], [until + 0.24, 0]] } } }],
+    players: [{ who: 'rosie', way: rosie, look: [[0, [17.8, 1.5, 24]], [out - 0.1, [24.4, 1.4, 13]]], pose: { smile: 0.3 }, hands: { L: { ...door.hand, grip: 'push', lean: 0.05, k: [[0.12, 0], [PUSH - 0.02, 1], [until, 1], [until + 0.24, 0]] } } }],
   },
 };
