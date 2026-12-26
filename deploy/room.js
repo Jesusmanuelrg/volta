@@ -43,7 +43,7 @@ export class Room extends DurableObject {
     const id = a.rider?.id ?? (await digest(h.key)).getUint32(0), was = a.rider?.name, name = was && String(h.name) === was ? was : nameFor(h.name);
     const rider = { slot: a.slot, id, name, look: unpackLook(h.look) ? h.look : 'AAAA' }, fresh = !a.rider;
     for (const [other, b] of this.lines()) if (fresh && b.rider?.id === id && other !== ws) this.end(other, 4000, 'here again');
-    ws.serializeAttachment({ ...a, rider }); if (fresh) ws.send(JSON.stringify({ you: a.slot, name, all: this.lines().filter(([o, b]) => o !== ws && b.rider).map(([, b]) => b.rider) }));
+    ws.serializeAttachment({ ...a, rider }); if (fresh) ws.send(JSON.stringify({ you: a.slot, now: Date.now(), name, all: this.lines().filter(([o, b]) => o !== ws && b.rider).map(([, b]) => b.rider) }));
     this.shout(JSON.stringify({ in: rider }), ws);
   }
   /** One packet with the news of everybody, the same for all: 1, how many, and for each the slot and 18 bytes. */

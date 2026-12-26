@@ -26,6 +26,16 @@ Each browser draws its own city, traffic, pedestrians, light and weather. Player
 - **Heights** are those of the flat town, as everywhere in the game: the receiver's own ground lifts them.
 - **Alone.** The game asks for a room only if the page says there are some (`<meta name="rooms">`, put in by `deploy/stamp.mjs`). If nobody answers it asks again ever more seldom, 11 times in ten minutes. Nothing is ever shown about it.
 
+## Car reservation
+
+Protocol v2 keeps the 18-byte packet. Byte 15 uses way 5 for `car`. Only cars encode byte 10 in signed half metres per second. The other ways still use quarter metres per second. Cars send zero for crank. In byte 16, `CAR_FLAGS.brake` (1) means brake lamps, `flash` (2) means a headlamp flash and `slide` (4) means a handbrake slide. Bits 8, 16 and 32 are free. The first `you` greeting includes `now`, the server time in milliseconds since the Unix epoch.
+
+A car joins the next room within 220 m and leaves it beyond 255 m. Track limits are per way. The car profile allows the full encoded speed. It still shares the bicycle coasting and correction settings until there is driving data to tune them.
+
+The game ignores ways without a renderer. `together.register('car', draw)` returns a function that unregisters it. Each frame, `draw(cars, dt, street)` receives smoothed samples, elapsed seconds and the traffic list. Both lists are reused. Clear any remaining models when the group becomes empty. Append one traffic outline to `street` for each car on the ground.
+
+An outline has `{ x, z, fx, fz, hl, hw, v }` for centre in metres, unit forward vector, half length and half width in metres and speed in m/s. Even offline, `traffic.riders[0]` is the local player. Assign the local car outline there while driving, keep it current and restore `traffic.riders[0] = traffic.bike` on exit. The local client does not yet send or draw cars.
+
 ## The other riders
 
 A host without rooms makes no new asset requests. On a host with rooms the first other rider triggers the renderer import and the shared low-detail meshes and colour sheet. The four nearest people within 16 m get their own detailed face, outfit and moving bike. A rider keeps that place until 19 m unless somebody gets at least 75 cm closer. A quarter-second dissolve covers the change while the poses match. Each rider has independent colour, helmet and wind uniforms.

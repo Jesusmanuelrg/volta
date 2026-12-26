@@ -3,7 +3,7 @@ import { hash, clamp, damp, angleTo } from './data.js';
 import { SIDE } from './city.js';
 import { Fleet } from './world.js';
 import { lightState } from './streets.js';
-import { yieldToRiders, closesOnRider } from './together/give-way.js';
+import { yieldToRiders, closesOnRider, riderBox } from './together/give-way.js';
 import { People } from './people.js';
 
 const CARS = [0x17191b, 0x9da2a6, 0xd9dbda, 0x2a3f5f, 0x4c5155, 0x6e1519, 0x2d4438, 0x77848d], OLD = [0x7a1f1c, 0xd8cfb4, 0x2f5a46, 0x9fb7c4, 0xc99a2e, 0x27476b], COAT = [0x23262b, 0x2d3a52, 0x5b4a3a, 0x8a7a5e, 0x6e2c2f, 0x39473c, 0x7b8086, 0xb89b6e, 0x4a5f78, 0xc9c2b2, 0x9b3b2d, 0xd2a63c];
@@ -23,8 +23,11 @@ const wait = (v, o, d) => { if (!v.nt || d < v.nd) { v.nt = o; v.nd = d; } };
 
 export class Traffic {
   constructor(scene, streets) {
+    this.bike = { x: 0, z: 0, fx: 0, fz: -1, hl: .9, hw: .35, v: 0 };
+    this.riders = [this.bike];
     this.s = streets; this.scene = scene; this.v = []; this.density = 1;
     this.types = KINDS.map(k => ({ ...k, n: 0, items: [] })); this.sig = 0; this.k = 1; this.at = {}; this.outs = new Map(); this.halve = new Map(); this.rings = new Map(); this.halts = new Map(); this.people = new People(scene, streets);
+    this.people.riders = [];
   }
   get p() { return this.people.p; } get np() { return this.people.np; } get walkers() { return this.people.walkers; } get touch() { return this.people.touch; }
   async load(say) { const f = (id, o) => new Fleet(this.scene, id, [], { live: true, ...o }).load().then(r => { say?.(); return r; }), P = this.people.load(say); for (const t of this.types) { const big = t.L > 6; t.fleet = await f(t.id, { near: big ? 42 : 30, far: 300, maxNear: big ? 6 : 8, maxFar: 26 }); } await P; this.lines = await fetch('./data/buslines.json').then(r => r.json()).then(o => o.n === this.s.n ? new Set(o.ways) : null).catch(() => null); }
@@ -73,9 +76,9 @@ export class Traffic {
   /** Is v in a ring of drivers who all wait for one another? */
   ring(v) { let o = v; for (let i = 0; i < 12; i++) { o = o.stay; if (!o || o.gone || o.v > .3) return false; if (o === v) return true; } return false; }
   /** Shift v by (dx, dz) unless something is there. */
-  nudge(v, dx, dz) { const A = this.box(v), N = [...A]; N[0] += dx; N[1] += dz; for (const o of v.near) if (o !== v && !o.gone) { const b = this.box(o), d = meet(N, b, 0, 0); if (d > 0 && d > meet(A, b, 0, 0)) return false; } if (this.riders?.length && closesOnRider(this.riders, A, N, meet)) return false; if (meet(N, [this.bx, this.bz, 1, 0, .6, .6], .2, .2) > 0) return false; for (const q of ['x', 'fx', 'rx']) v[q] += dx; for (const q of ['z', 'fz', 'rz']) v[q] += dz; return true; }
+  nudge(v, dx, dz) { const A = this.box(v), N = [...A]; N[0] += dx; N[1] += dz; for (const o of v.near) if (o !== v && !o.gone) { const b = this.box(o), d = meet(N, b, 0, 0); if (d > 0 && d > meet(A, b, 0, 0)) return false; } if (closesOnRider(this.riders, A, N, meet)) return false; for (const q of ['x', 'fx', 'rx']) v[q] += dx; for (const q of ['z', 'fz', 'rz']) v[q] += dz; return true; }
   /** Is there room to roll m metres backwards? */
-  back(v, m) { const A = this.box(v), T = this.types[v.t]; if (v.s < m + .1) return false; A[0] -= A[2] * m; A[1] -= A[3] * m; const f = b => { const x = b[0] - v.x, z = b[1] - v.z; return x * A[2] + z * A[3] < 0 && meet(A, b, .1, .5) > 0; }; for (const o of v.near) if (o !== v && !o.gone && f(this.box(o))) return false; return !f([this.bx, this.bz, 1, 0, 1, 1]) && T.L < 13; }
+  back(v, m) { const A = this.box(v), T = this.types[v.t]; if (v.s < m + .1) return false; A[0] -= A[2] * m; A[1] -= A[3] * m; const f = b => { const x = b[0] - v.x, z = b[1] - v.z; return x * A[2] + z * A[3] < 0 && meet(A, b, .1, .5) > 0; }; for (const o of v.near) if (o !== v && !o.gone && f(this.box(o))) return false; for (const r of this.riders) if (f(riderBox(r))) return false; return T.L < 13; }
   drop(i) { const v = this.v[i]; v.gone = 1; this.types[v.t].n--; this.v.splice(i, 1); }
   /** How far v can go along its way before it would touch box b, looked up in steps and then narrowed down; 99 if it never does. A box already within the margin only counts if it gets nearer. */
   reach(v, b, wide, long) {
@@ -99,12 +102,12 @@ export class Traffic {
   /** Does a go before b? ea, eb: metres each still has to the place where they would meet. */
   first(a, b, ea, eb) { const S = this.s, stuckA = a.to && a.to !== b && !a.to.gone && a.td < ea + .5, stuckB = b.to && b.to !== a && !b.to.gone && b.td < eb + .5; if (stuckA !== stuckB) return !stuckA; if (a.v < .4 && b.v < .4 && a.wait > 1.5 && b.wait > 1.5) return a.hue > b.hue; const cost = (v, e, o) => e / Math.max(v.v, 2.5) + (-SIDE * v.bend > .5 ? 1.4 : 0) /* a turn across the oncoming lane waits */ + (S.rank[v.e] > S.rank[o.e] ? 1 : 0) + this.yields(v, o) + (v.to === o ? 1.2 : 0) + (v.bv < 1 && v.body < e + this.types[v.t].L + 4 ? 3 : 0) - Math.min(v.wait, 8) * .25; const p = cost(a, ea, b), q = cost(b, eb, a); return p === q ? a.hue > b.hue : p < q; }
   /** Room to give a bicycle: how far to pull out (right is positive), and whether there is space to do it. */
-  pass(v, T, near, B) { if (v.halt < 24) return this.kerb(v, T); if (v.sulk) { v.pull = 0; return; } // blocked, and has not had their say yet (src/play/honk.js)
+  pass(v, T, near) { if (v.halt < 24) return this.kerb(v, T); if (v.sulk) { v.pull = 0; return; } // blocked, and has not had their say yet (src/play/honk.js)
     const S = this.s, A = v.B, P = v.P, still = this.rest > 4; let right = 0, left = 0, give = 0, at = -1;
     // measured where the way comes past the bicycle, not from where the car is now
     const ask = (x, z, fx, fz, hl, w, sp, room) => { if (sp > v.v + 3.5) return; const g = (x - v.x) * A[2] + (z - v.z) * A[3]; if (g < -(T.L / 2 + hl + 2.2) || g > T.L / 2 + hl + 8 + v.v * 2.4) return; let k = 0, bd = 1e9; if (g > 1) for (let i = 0; i < v.n; i++) { const d = (P[i * 4] - x) ** 2 + (P[i * 4 + 1] - z) ** 2; if (d < bd) { bd = d; k = i; } } const p = k * 4, ax = P[p + 2], az = P[p + 3], s = (z - P[p + 1]) * ax - (x - P[p]) * az; if ((fx * ax + fz * az < .6 && sp > .5) || Math.abs(s) > 5) return; const c = s + v.side + clamp(v.pull - v.side, -v.cut * LOOK[k], v.cut * LOOK[k]), n = w + T.w + room; if (Math.abs(c) >= n) return; if (LOOK[k] > at) at = LOOK[k]; give = Math.max(give, room); right = Math.max(right, c + n); left = Math.min(left, c - n); };
-    if (this.riders) for (const q of this.riders) ask(q.x, q.z, q.forwardX, q.forwardZ, q.way === 'bike' ? .92 : .32, .35, q.v, 1.5);
-    ask(B.x, B.z, this.bf?.[0] ?? A[2], this.bf?.[1] ?? A[3], .9, .35, this.bv || 0, 1.5); for (const q of near) { const t = this.types[q.t]; if (q !== v && t.slow && t.slow < 6 && !(T.slow <= t.slow)) ask(q.x, q.z, q.B[2], q.B[3], t.L / 2, t.w, q.v, 1.1); }
+    for (const q of this.riders) ask(q.x, q.z, q.fx, q.fz, q.hl, q.hw, q.v, 1.5);
+    for (const q of near) { const t = this.types[q.t]; if (q !== v && t.slow && t.slow < 6 && !(T.slow <= t.slow)) ask(q.x, q.z, q.B[2], q.B[3], t.L / 2, t.w, q.v, 1.1); }
     v.free = 1; if (at < 0) { v.pull = 0; return; } let n = v.e * 2 + (v.dir > 0 ? 1 : 0), sn = v.s + at; for (const q of v.way) { if (sn <= S.len[n >> 1]) break; sn -= S.len[n >> 1]; n = q; } const e = n >> 1, L = S.len[e], fwd = n & 1, one = S.one[e]; sn = clamp(sn, 0, L); const off = this.lane(v, n, sn, Q0).off, hw = S.w[e] / 2, R = S.parking ? S.parking.room(e, fwd ? sn : L - sn) : [hw, hw]; let lr = off + R[fwd ? 1 : 0] - T.w - .35, ll = off - R[fwd ? 0 : 1] + T.w + .25;
     for (const q of near) { if (q === v) continue; const dx = q.x - v.x, dz = q.z - v.z, f = dx * A[2] + dz * A[3], s = dz * A[2] - dx * A[3] + v.side, c = q.B[2] * A[2] + q.B[3] * A[3], t = this.types[q.t], a = Math.abs(s); if (a < .6 || a > 7) continue; if (c < -.5 ? f > -T.L / 2 - 2 && f < 16 + (v.v + q.v) * 2.6 : c > .5 && Math.abs(f) < (T.L + t.L) / 2 + 3 + Math.max(0, q.v - v.v) * 3) { if (s > 0) lr = Math.min(lr, s - t.w - T.w - .35); else ll = Math.max(ll, s + t.w + T.w + .35); } }
     if (!one && L - sn < 14 && S.adj[fwd ? S.b[e] : S.a[e]].length > 2) SIDE > 0 ? ll = Math.max(ll, off + T.w - .5) : lr = Math.min(lr, off - T.w + .5); lr = Math.max(0, lr); ll = Math.min(0, ll);
@@ -113,7 +116,10 @@ export class Traffic {
   /** A bus comes to its stop: over to the kerb, as far as parked cars leave room. */
   kerb(v, T) { const S = this.s, L = S.len[v.e], fwd = v.dir > 0, s = Math.min(L, v.s + T.L * .3), off = this.lane(v, v.e * 2 + (fwd ? 1 : 0), s, Q0).off, hw = S.w[v.e] / 2, R = S.parking ? S.parking.room(v.e, fwd ? s : L - s) : [hw, hw]; v.free = 1; v.pull = clamp(off + R[fwd ? 1 : 0] - T.w - .28, 0, 4.5); }
   drive(dt, B, t, C = B) { // C: where one looks from, if the bike stands somewhere else
-    this.bx = B.x; this.bz = B.z; this.rest = (this.bv || 0) < .6 ? (this.rest || 0) + dt : 0; const S = this.s, cells = new Map(), ck = (x, z) => Math.floor(x / 24) * 9973 + Math.floor(z / 24), V = this.v, walk = this.people.walkingOver, bf = this.bf || [0, -1], bv = this.bv || 0, bike = [B.x, B.z, bf[0], bf[1], .9, .35];
+    const bike = this.bike;
+    bike.x = B.x; bike.z = B.z; bike.fx = this.bf?.[0] ?? 0; bike.fz = this.bf?.[1] ?? -1; bike.v = this.bv || 0;
+    this.rest = Math.abs(this.riders[0].v) < .6 ? (this.rest || 0) + dt : 0;
+    const S = this.s, cells = new Map(), ck = (x, z) => Math.floor(x / 24) * 9973 + Math.floor(z / 24), V = this.v, walk = this.people.walkingOver;
     for (let i = V.length - 1; i >= 0; i--) if (Math.hypot(V[i].x - C.x, V[i].z - C.z) > 290) this.drop(i); for (const v of V) { const k = ck(v.x, v.z); if (!cells.has(k)) cells.set(k, []); cells.get(k).push(v); v.B = this.box(v); }
     // what each driver sees: lights, then the way as far as it takes to stop
     for (const v of V) {
@@ -123,19 +129,18 @@ export class Traffic {
     const by = v => { const L = []; const i = Math.floor(v.x / 24), j = Math.floor(v.z / 24); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const c = cells.get((i + a) * 9973 + j + b); if (c) L.push(...c); } return L; };
     for (const v of V) { v.near = by(v); v.i = this.k0 = (this.k0 || 0) + 1; v.nt = null; v.nd = 0; v.lit = v.gap; } for (const v of V) { for (const o of v.near) if (o.i > v.i) this.settle(v, o); }
     for (let i = V.length - 1; i >= 0; i--) {
-      const v = V[i], T = this.types[v.t], H = T.L / 2, L = S.len[v.e], A = v.B, dB = Math.hypot(v.x - B.x, v.z - B.z); let gap = v.gap, gv = v.gv, soft = 0; if (v.nt && v.nd < gap) { gap = v.nd; gv = 0; } v.to = v.nt; v.td = v.nd;
+      const v = V[i], T = this.types[v.t], H = T.L / 2, L = S.len[v.e], A = v.B; let gap = v.gap, gv = v.gv, soft = 0; if (v.nt && v.nd < gap) { gap = v.nd; gv = 0; } v.to = v.nt; v.td = v.nd;
       // people on foot, then the rider: keep behind until there is room to pass, and never turn across the bike
       for (const p of walk) { const x = p.x - v.x, z = p.z - v.z; if (x * x + z * z > 900) continue; M2[0] = p.x; M2[1] = p.z; M2[2] = 1; M2[3] = 0; M2[4] = M2[5] = .3; const d = this.reach(v, M2, .5, .5); if (d < gap) { gap = d; gv = 0; soft = 1; } }
-      if (dB < 45) { this.pass(v, T, v.near, B); const same = bf[0] * A[2] + bf[1] * A[3], f = (B.x - v.x) * A[2] + (B.z - v.z) * A[3], lazy = this.rest > 4, wide = lazy ? .32 : f > H && same > .5 ? .8 : .5; for (const s of bv > 1 && same < .8 ? [0, .5, 1, 1.5] : [0]) { bike[0] = B.x + bf[0] * bv * s; bike[1] = B.z + bf[1] * bv * s; let d = this.reach(v, bike, wide, .6); if (d < 90 && !s && f > H && same > .5) d = Math.max(0, d - 2.5); /* stand well back, with room to swing out */ if (d < gap) { gap = d; gv = s ? 0 : Math.max(0, bv * same); soft = 1; } } } else if (v.near.length > 1) this.pass(v, T, v.near, FAR); else v.pull = 0;
-      if (this.riders?.length) {
-        const d = yieldToRiders(this, v, gap);
-        if (d < gap) { gap = d; gv = v.riderSpeed; soft = 1; }
-      }
+      const d = yieldToRiders(this, v, gap);
+      if (d < gap) { gap = d; gv = v.riderSpeed; soft = 1; }
+      if (v.nearRider || v.near.length > 1) this.pass(v, T, v.near);
+      else v.pull = 0;
       // speed
       let want = clamp(Math.min(S.speed[v.e], S.rank[v.e] > 3 ? 30 : 50) / 3.6 * v.max, 3, 14) * (T.L > 7 ? .82 : 1) * (v.hurry ?? 1); if (T.slow) want = Math.min(want, T.slow); if (v.curve > .3) want = Math.min(want, Math.max(T.L > 7 ? 2.8 : 3.6, 7.6 - v.curve * 3.2)); else if (L - v.s < 12 && S.adj[v.dir > 0 ? S.b[v.e] : S.a[v.e]].length > 2) want = Math.min(want, 7.5); const tv = gap < 1.5 ? Math.min(gv * .8, want) : Math.min(want, Math.sqrt(gv * gv + (gap - 1.5) * 3.6)), dv = clamp(tv - v.v, -7 * dt, (T.L > 7 ? 1.2 : 1.7) * dt); v.brake = damp(v.brake, tv < v.v - .3 || v.v < .3 ? 1 : 0, 8, dt); v.v = Math.max(0, v.v + dv); if (v.v < .02 && tv < .05) v.v = 0;
       let hit = null; v.shy = Math.max(0, (v.shy || 0) - dt); if (v.shy > 0) { v.v = 0; if (v.shy > 2.5) { const k = Math.min(.9, (v.shy - 2.5) * 1.5) * dt; if (this.back(v, k) && this.nudge(v, -A[2] * k, -A[3] * k)) v.s -= k; } } if (v.duck > 0) { v.duck -= dt; const k = .3 * dt * v.edge; if (this.nudge(v, -A[3] * k, A[2] * k) && soft) v.side += k; } const m = v.v * dt; if (m > 0) {
-        let j = null; if (v.turns[0] && v.s < v.turns[0].r) j = v.turns[0]; else if (v.turns[1] && v.s > L - v.turns[1].r) j = v.turns[1]; const s0 = v.s, side = v.side; v.k = j ? j.k : 1; v.s += m / v.k; if (v.s - s0 > v.bar) { v.s = s0 + v.bar; v.v = 0; } v.side += clamp(v.pull - v.side, -v.cut * m, v.cut * m); const p = this.pose(v, 0, m), me = M0; let stop = null; const near = v.near; me[4] = H; me[5] = T.w; const old = this.box(v); for (const o of near) { if (o === v || o.gone || v.squeeze > 0 || o.squeeze > 0) continue; const x = o.x - v.x, z = o.z - v.z, r = H + this.types[o.t].L / 2 + 3; if (x * x + z * z > r * r) continue; me[0] = p.x; me[1] = p.z; me[2] = p.dx; me[3] = p.dz; const b = this.box(o), d = meet(me, b, 0, 0); if (d > .05 && d > meet(old, b, 0, 0) + 1e-4) { if (d < .09 && x * p.dx + z * p.dz < 0 && (o.x - p.x) ** 2 + (o.z - p.z) ** 2 > x * x + z * z) continue; /* already touching: whoever is in front drives out */ stop = o; break; } } if (!stop && dB < 12) { bike[0] = B.x; bike[1] = B.z; me[0] = p.x; me[1] = p.z; me[2] = p.dx; me[3] = p.dz; const d = meet(me, bike, .12, .15); if (d > 0 && d > meet(old, bike, .12, .15) + 1e-4) { stop = v; soft = 1; } }
-        if (!stop && this.riders?.length) {
+        let j = null; if (v.turns[0] && v.s < v.turns[0].r) j = v.turns[0]; else if (v.turns[1] && v.s > L - v.turns[1].r) j = v.turns[1]; const s0 = v.s, side = v.side; v.k = j ? j.k : 1; v.s += m / v.k; if (v.s - s0 > v.bar) { v.s = s0 + v.bar; v.v = 0; } v.side += clamp(v.pull - v.side, -v.cut * m, v.cut * m); const p = this.pose(v, 0, m), me = M0; let stop = null; const near = v.near; me[4] = H; me[5] = T.w; const old = this.box(v); for (const o of near) { if (o === v || o.gone || v.squeeze > 0 || o.squeeze > 0) continue; const x = o.x - v.x, z = o.z - v.z, r = H + this.types[o.t].L / 2 + 3; if (x * x + z * z > r * r) continue; me[0] = p.x; me[1] = p.z; me[2] = p.dx; me[3] = p.dz; const b = this.box(o), d = meet(me, b, 0, 0); if (d > .05 && d > meet(old, b, 0, 0) + 1e-4) { if (d < .09 && x * p.dx + z * p.dz < 0 && (o.x - p.x) ** 2 + (o.z - p.z) ** 2 > x * x + z * z) continue; /* already touching: whoever is in front drives out */ stop = o; break; } }
+        if (!stop) {
           me[0] = p.x; me[1] = p.z; me[2] = p.dx; me[3] = p.dz;
           if (closesOnRider(this.riders, old, me, meet)) { stop = v; soft = 1; }
         }
@@ -148,7 +153,10 @@ export class Traffic {
     }
   }
   update(dt, B, t, on) {
-    const wantV = on ? Math.round(74 * this.density) : 0; const cold = this.v.length < 10; for (let i = 0; i < (cold ? 160 : 3) && this.v.length < wantV; i++) this.spawnCar(B.x, B.z, cold ? 22 : 120); const P = this.people; P.density = this.density; P.bf = this.bf; P.bv = this.bv; if (!P.lent) P.update(dt, B, t, on, this.v); this.buses?.before(dt, B, on, cold); this.drive(dt, this.left || (this.buses?.ride?.v ? FAR : B) /* aboard a bus she stands in nobody's way */, t, B); this.buses?.after(dt);
+    const wantV = on ? Math.round(74 * this.density) : 0; const cold = this.v.length < 10; for (let i = 0; i < (cold ? 160 : 3) && this.v.length < wantV; i++) this.spawnCar(B.x, B.z, cold ? 22 : 120); const P = this.people;
+    P.riders.length = 0;
+    for (const r of this.riders) if (r !== this.bike) P.riders.push(r);
+    P.density = this.density; P.bf = this.bf; P.bv = this.bv; if (!P.lent) P.update(dt, B, t, on, this.v); this.buses?.before(dt, B, on, cold); this.drive(dt, this.left || (this.buses?.ride?.v ? FAR : B) /* aboard a bus she stands in nobody's way */, t, B); this.buses?.after(dt);
     this.near = 99; this.siren = 0; for (const T of this.types) T.items.length = 0; for (const v of this.buses ? [...this.v, ...this.buses.rails] : this.v) { if (v.hidden) continue; const T = this.types[v.t], d = Math.hypot(v.x - B.x, v.z - B.z), q = v.state; this.near = Math.min(this.near, d); if (q.siren) this.siren = Math.max(this.siren, 1 - d / 130); q.speed = v.v; q.brake = v.brake; q.roll += v.v * dt / (T.wheel || .32); q.crank += v.v * dt / 1.05; if (!v.real) T.items.push(v); }
     for (const T of this.types) if (T.fleet) { T.fleet.list = T.items; T.fleet.place(B.x, B.z, !on); T.fleet.draw(t); } if (on) P.draw(dt, B, t);
   }

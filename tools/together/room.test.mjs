@@ -9,6 +9,17 @@ test('two riders hear of each other, and where the other is', async () => {
   b.tell({ x: 131.5, z: 88.25, y: 12.3, yaw: 1.2, v: 5.25, way: 'bike', deed: 'bell', count: 3 }); assert.ok(await until(() => a.heard.length)); const h = a.heard.at(-1); assert.equal(h.slot, b.slot); assert.ok(Math.hypot(h.x - 131.5, h.z - 88.25) < .03 && Math.abs(h.y - 12.3) < .02 && Math.abs(h.yaw - 1.2) < .001 && h.v === 5.25 && h.deed === 'bell' && h.count === 3);
   await b.leave(); assert.ok(await until(() => !a.others.has(b.slot))); await a.leave();
 });
+test('a v2 room gives the server clock and relays the car reservation', async () => {
+  const start = Date.now(), a = await sit({ x: 8100 }), b = await sit({ x: 8102 });
+  try {
+    const greeting = a.words.find(w => w.you === a.slot);
+    assert.ok(greeting.now >= start && greeting.now <= Date.now());
+    b.tell({ way: 'car', v: 50, flags: 7 });
+    assert.ok(await until(() => a.heard.length));
+    const h = a.heard[0];
+    assert.deepEqual([h.slot, h.way, h.v, h.flags, h.crank], [b.slot, 'car', 50, 7, 0]);
+  } finally { await Promise.all([a.leave(), b.leave()]); }
+});
 test('a name may be no insult, no page of text and no code', async () => {
   const a = await sit({ x: 1000 }), say = async name => { const r = await sit({ x: 1000, hello: { v: VERSION, key: 'k'.repeat(20) + Math.random(), name, look: '////', bike: '<b>' } }); await until(() => a.others.has(r.slot)); const seen = a.others.get(r.slot); await r.leave(); return seen; };
   assert.match((await say(['p', 'u', 't', 'a'].join(''))).name, /^\p{L}+ \d+$/u); assert.equal((await say('Núria')).name, 'Núria'); assert.equal([...(await say('x'.repeat(60))).name].length, 16); const odd = await say('<img src=x>'); assert.ok(!/[<>=]/.test(odd.name)); assert.deepEqual([odd.look, 'bike' in odd], ['AAAA', false]); await a.leave();
