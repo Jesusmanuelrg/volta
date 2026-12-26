@@ -78,7 +78,14 @@ export class Hero {
   async make(q, what, cut) { const m = new THREE.SkinnedMesh(await shape(what, cut, q), this.fabric.body); m.frustumCulled = false; m.castShadow = m.receiveShadow = true; m.visible = false; this.root.add(m); m.bind(this.skel, new THREE.Matrix4()); return m; }
   async need(q) { return this.L[q] ??= [await this.make(q, styles(this.look), cutOf(this.look.person))]; }
   use(q) { this.best = q === 'far' ? this.best : q; this.now = q; this.show(this.on); }
-  show(on) { this.on = on; for (const k in this.L) for (const m of this.L[k]) m.visible = on && k === this.now; this.face?.show?.(on && !this.fabric.stir.uEyes.value); if (this.hat) this.hat.visible = !!(on && this.hatOn && !this.fabric.stir.uEyes.value); }
+  /** A local activity can borrow the skeleton without changing the saved or shared outfit. Pass null to dress for the street. */
+  activity(mesh) {
+    if (this.kit === mesh) return;
+    if (this.kit) this.kit.visible = false;
+    this.kit = mesh;
+    this.helmet(this.hatOn);
+  }
+  show(on) { this.on = on; if (this.kit) this.kit.visible = on; for (const k in this.L) for (const m of this.L[k]) m.visible = on && !this.kit && k === this.now; this.face?.show?.(on && !this.fabric.stir.uEyes.value); if (this.hat) this.hat.visible = !!(on && !this.kit && this.hatOn && !this.fabric.stir.uEyes.value); }
   /** What of her is there while the game looks through her eyes: her legs and the hem of her coat, for a look down, and the shade of all of her, which nobody sees but the road. Hands and sleeves are src/rider.js. */
   lap(on) { const q = this.below ??= this.parts() || []; for (const m of q) m.visible = !!on; if (!on) this.own = false; }
   parts() { const f = this.L.play?.[0], a = this.L.far?.[0]; if (!f || !a) return null; const g = f.geometry, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, ix = g.index, out = [], ok = new Set(['hips', 'spine', 'chest', ...['L', 'R'].flatMap(s => ['hip', 'thigh', 'knee', 'shin', 'foot', 'toe'].map(b => b + s))].map(b => INDEX[b])), mine = v => { let k = 0; for (let j = 0; j < 4; j++) if (ok.has(si.getComponent(v, j))) k += sw.getComponent(v, j); return k > .5; }; const keep = new Uint8Array(si.count); for (let v = 0; v < si.count; v++) keep[v] = mine(v); for (let i = 0; i < ix.count; i += 3) if (keep[ix.getX(i)] && keep[ix.getX(i + 1)] && keep[ix.getX(i + 2)]) out.push(ix.getX(i), ix.getX(i + 1), ix.getX(i + 2));
@@ -90,7 +97,7 @@ export class Hero {
   /** The materials of all of her, head, hair and helmet: made ready together and shown together, or a body rides about without a head. */
   get worn() { const S = new Set(); this.root.traverse(o => { if (o.material) S.add(o.material); }); return S; }
   /** a helmet for the game; none in the film */
-  helmet(on) { this.hatOn = !!on; this.fabric.stir.uHelm.value = on ? 1 : 0; this.show(this.on); }
+  helmet(on) { this.hatOn = !!on; this.fabric.stir.uHelm.value = on && !this.kit ? 1 : 0; this.show(this.on); }
   /** see through her: her own arms, coat and legs stay, her head is left out. Put the camera at eye() */
   eyes(on) { this.fabric.stir.uEyes.value = on ? 1 : 0; this.show(this.on); }
   /** Puts her on the game's bike. After this she follows bike.pose, bike.setView and bike.rider by herself; the old capsule rider goes. */

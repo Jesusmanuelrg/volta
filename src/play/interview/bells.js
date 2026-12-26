@@ -25,13 +25,31 @@ function paint(c, logo) {
   g.fillStyle = '#0f8a50'; g.fillRect(0, 512, W, 113); g.fillStyle = '#fff'; words(g, n > 1 ? `Busquem gent: ${n}` : 'Busquem gent', 256, 572, 460, 66, 1);
   // the panel: brass, name, bell with a lit ring
   const y0 = 625, w = 287, h = 399, q = g.createLinearGradient(0, y0, w, H); q.addColorStop(0, '#dcbc78'); q.addColorStop(.5, '#ab8741'); q.addColorStop(1, '#d2b16b'); g.fillStyle = q; g.fillRect(0, y0, w, h); g.fillStyle = '#fbf8ee'; g.fillRect(20, y0 + 22, w - 40, 128); if (logo) { const k = 104 / Math.max(logo.width, logo.height); g.drawImage(logo, w / 2 - logo.width * k / 2, y0 + 86 - logo.height * k / 2, logo.width * k, logo.height * k); } else { g.fillStyle = '#17181b'; words(g, c.name, w / 2, y0 + 88, w - 60, 46); }
-  g.fillStyle = '#2b2114'; words(g, c.name, w / 2, y0 + 186, w - 36, 34, 1); g.fillStyle = '#2f2616'; g.beginPath(); g.arc(w / 2, y0 + 292, 68, 0, 7); g.fill(); g.strokeStyle = n ? '#46e08c' : '#ffd98a'; g.lineWidth = 11; g.beginPath(); g.arc(w / 2, y0 + 292, 54, 0, 7); g.stroke(); g.fillStyle = '#f6eedb'; g.beginPath(); g.arc(w / 2, y0 + 292, 41, 0, 7); g.fill(); return e;
+  g.fillStyle = '#2b2114'; words(g, c.name, w / 2, y0 + 186, w - 36, 34, 1); g.fillStyle = '#2f2616'; g.beginPath(); g.arc(w / 2, y0 + 292, 68, 0, 7); g.fill(); g.strokeStyle = n ? '#46e08c' : '#ffd98a'; g.lineWidth = 11; g.beginPath(); g.arc(w / 2, y0 + 292, 54, 0, 7); g.stroke(); const key = g.createRadialGradient(w / 2 - 13, y0 + 274, 5, w / 2, y0 + 292, 43); key.addColorStop(0, '#fff0bd'); key.addColorStop(.8, '#d7a552'); key.addColorStop(1, '#7b5020'); g.fillStyle = key; g.beginPath(); g.arc(w / 2, y0 + 292, 41, 0, 7); g.fill(); return e;
 }
 
 export class Bells {
   /** o: scene, firsts, streets */
   constructor(o) { this.o = o; this.up = new Map(); this.dark = null; }
   has(id) { return this.up.has(id); }
+  async bank(doors) {
+    const B = { root: null };
+    for (const d of doors) this.up.set(d.id, B);
+    B.free = () => {
+      for (const d of doors) if (this.up.get(d.id) === B) this.up.delete(d.id);
+      B.panel?.dispose();
+    };
+    try {
+      const { intercom } = await import('./intercom.js');
+      B.panel = await intercom(doors, this.o.streets);
+      B.root = B.panel.group;
+      await this.o.firsts?.ready(B.root, this.o.scene);
+      if (this.up.get(doors[0].id) === B) this.o.scene.add(B.root); else B.free();
+    } catch (error) {
+      B.free();
+      console.error('Norrsken intercom', error);
+    }
+  }
   /** Puts up what belongs to a door (Door.door). Resolves when it can be seen. */
   async put(D) {
     if (this.has(D.id)) return; const B = { root: null }; this.up.set(D.id, B); iron ??= new THREE.MeshStandardMaterial({ color: 0x22252a, roughness: .5, metalness: .6 }); const c = D.c, logo = c.logo ? await load(`./data/logos/${c.logo}`) : null, hiring = !!c.roles?.length;
@@ -42,5 +60,5 @@ export class Bells {
   get glow() { return this.dark ? .5 : .06; }
   night(on) { if (on === this.dark) return; this.dark = on; for (const B of this.up.values()) if (B.face) B.face.emissiveIntensity = this.glow; }
   /** The lamp of the bell answers. */
-  press(id) { const m = this.up.get(id)?.face; if (!m) return; m.emissiveIntensity = 1.4; setTimeout(() => { m.emissiveIntensity = this.glow; }, 700); }
+  press(id) { const B = this.up.get(id); if (B?.panel) return B.panel.press(id); const m = B?.face; if (!m) return; m.emissiveIntensity = 1.4; setTimeout(() => { m.emissiveIntensity = this.glow; }, 700); }
 }

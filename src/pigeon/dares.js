@@ -21,7 +21,7 @@ export const DARES = [
   { id: 'icarus', name: 'Icarus, but it works', sec: 14, pts: 900, to: () => null, begin: (g, s) => s.top, text: (g, s) => s.top ? 'Down to under 3 m!' : `Climb to 120 m: ${Math.round(g.bird.pos.y)} m`, watch(g, s) { if (g.bird.pos.y > 120) s.top = 1; }, step: g => g.bird.mode === 'air' && g.bird.pos.y - g.place.floor(g.bird.pos.x, g.bird.pos.z, g.bird.pos.y) < 3 },
 ];
 export class Dares {
-  constructor(game) { this.g = game; this.now = null; this.s = null; this.k = 0; const m = new THREE.MeshBasicMaterial({ color: 0xffc83a, transparent: true, opacity: .8, depthWrite: false }); m.name = 'gate'; this.ring = new THREE.Mesh(new THREE.TorusGeometry(1, .035, 8, 48), m); this.ring.name = 'gate'; this.ring.visible = false; this.ring.frustumCulled = false; game.scene.add(this.ring); }
+  constructor(game) { this.g = game; this.now = null; this.s = null; this.k = 0; const m = new THREE.MeshBasicMaterial({ color: 0xffc83a, transparent: true, opacity: .8 }); m.name = 'gate'; this.ring = new THREE.Mesh(new THREE.TorusGeometry(1, .035, 8, 48), m); this.ring.name = 'gate'; this.ring.visible = false; this.ring.frustumCulled = false; game.scene.add(this.ring); }
   kind(v) { return this.g.traffic.types[v.t].id; }
   /** [x, z] of a landmark, from the list of the moment. */
   mark(id) { if (id === 'human_statue') { let b = null, bd = 1e9; for (const [la, lo] of POSTS.human_statue) { const q = P(la, lo), d = far(this.g.bird.pos, q); if (d < bd) { bd = d; b = q; } } return b; } const m = this.g.life.w.marks.find(q => q.id === id); return m ? [m.x, m.z] : null; }

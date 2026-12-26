@@ -56,7 +56,7 @@
    "beats": 3,
    "title": "Through the revolving door",
    "who": "house",
-   "cues": { "push": 0.5, "hall": 2 }
+   "cues": { "push": 0.8, "hall": 2 }
   },
   {
    "id": "card",
@@ -94,30 +94,31 @@
    "beats": 30,
    "title": "The interview at Remotely",
    "who": "interview",
-   "cues": { "list": 7.5, "move": 8.75, "pick": 10, "hired": 19.25, "mug": 21 },
+   "cues": { "ticket": 0.5, "tap": 6, "list": 7.5, "move": 8.75, "move2": 9.25, "pick": 10, "hired": 19.75, "mug": 21.25 },
    "lines": [
     {
      "id": "n1",
      "who": "Lluc",
-     "at": 0.2,
-     "most": 4.4,
+     "at": 0.15,
+     "most": 4.8,
      "words": "One dozen croissants. Our test kitchen got a ticket for 144.",
      "clip": "9a67bec64c73b154",
+     "keep": 4.8,
      "how": "cut after 144"
     },
     {
      "id": "n2",
      "who": "you",
-     "at": 6.2,
-     "most": 1.9,
+     "at": 6.1,
+     "most": 1.8,
      "words": "So who got the croissants?",
      "clip": "9115adcc35ab7438"
     },
     {
      "id": "n3",
      "who": "Lluc",
-     "at": 8.3,
-     "most": 3.2,
+     "at": 8.35,
+     "most": 3.1,
      "words": "The night shift. They’ve asked us to leave the bug in.",
      "clip": "ca732e03c4a0c019"
     },
@@ -125,16 +126,17 @@
      "id": "n4",
      "who": "Iu",
      "at": 11.55,
-     "most": 1,
+     "most": 0.8,
      "words": "You’re in.",
      "clip": "14ab0d640eb3a68f",
+     "keep": 0.8,
      "how": "cut after in"
     },
     {
      "id": "n5",
      "who": "Lluc",
-     "at": 12.6,
-     "most": 5.7,
+     "at": 12.75,
+     "most": 5.6,
      "words": "Here’s your mug. I ordered a dozen for the team. If we get 144, you’re on call.",
      "clip": "7ee498e590d42f70",
      "how": "may run .3 s into the splash"
