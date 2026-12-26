@@ -13,17 +13,15 @@ export const revolve = { x: 17.6, z: 27.4, r: 1.45 };
 /** The glass of the front towards the city: its outline [x, y] in the frame of the house, how far before the wall it stands, and the box round it. */
 export const WINDOW = {
   ring: [
-    [15.3, 0.05],
+    [15.0375, 0.05],
     [19.85, 0.05],
     [19.85, 2.4],
-    [23.1, 2.4],
-    [23.1, 9],
-    [16.3, 9],
-    [16.3, 3.55],
-    [15.3, 3.55],
+    [23.5375, 2.4],
+    [23.5375, 13.75],
+    [15.0375, 13.75],
   ],
   out: 0.3,
-  span: [15.3, 0.05, 23.1, 9],
+  span: [15.0375, 0.05, 23.5375, 13.75],
 };
 const bells = ['remotely', 'alinia-ai', 'enginy', 'delfos-energy', 'cooltra'];
 
