@@ -19,7 +19,8 @@ export async function terrace(L, o) {
   const { house, daylight } = await roof(),
     root = new THREE.Group(),
     [ox, oz] = [FRAME.x, FRAME.z],
-    up = H(ox, oz) + L.streets.height(ox, oz),
+    /** A hair over the bare roof of the house in the town, which lies at the same height. */
+    up = H(ox, oz) + L.streets.height(ox, oz) + 0.015,
     was = Object.fromEntries(['uDay', 'uLamp', 'uGlow', 'uRoom', 'uSunC', 'uSun', 'uShadeOn', 'tShade', 'uTime'].map(k => [k, HOUSE[k].value?.clone && k !== 'tShade' ? HOUSE[k].value.clone() : HOUSE[k].value]));
   const [az, el] = o.sun.map(v => v * RAD),
     d = V(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el)),

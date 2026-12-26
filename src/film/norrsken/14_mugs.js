@@ -7,7 +7,7 @@ const { beats } = row('mugs'),
   DESK = 0.6,
   NEAR = 1.2,
   LENS = [21.4, 1.52, 10.5],
-  ROSIE = [25.3, 11.92];
+  ROSIE = [25.62, 11.62];
 const last = through([
   [CLINK - 0.62, [24.86, 1.0, 9.9]],
   [CLINK - 0.36, [24.72, 1.36, 9.9]],
@@ -15,7 +15,7 @@ const last = through([
   [CLINK, LAST.slice(0, 3)],
   [CLINK + 0.2, LAST.slice(0, 3)],
 ]);
-const held = [24.97, 1.19, 11.78];
+const held = [25.3, 1.2, 11.48];
 const guests = async stage => {
   const { guests } = await import('../guests.js'), { mug, mugs } = await import('../mug.js');
   return guests(
@@ -32,12 +32,12 @@ export default {
   cam: { hand: 0, f: 0, close: 0.05, keys: [{ t: 0, p: [17.1, 1.25, 21.6], look: [21.6, 0.75, 15.0], mm: 26 }] },
   cuts: [
     { t: DESK, cam: { hand: 0, f: 0, close: 0.05, keys: [{ t: 0, p: [19.5, 1.38, 10.0], look: [25, 0.96, 10.55], mm: 31 }] } },
-    { t: NEAR, cam: { hand: 0, f: 5.6, close: 0.05, keys: [{ t: 0, p: LENS, look: [25, 1.485, 10.74], mm: 50 }] } },
+    { t: NEAR, cam: { hand: 0, f: 5.6, close: 0.05, keys: [{ t: 0, p: LENS, look: [25, 1.47, 10.6], mm: 58 }] } },
   ],
   play: {
     hour: MORNING, floor: 0, crowd: { share: 0, staff: 0 }, mirror: [23.4, 1.3, 11], focus: [24.2, 1.1, 10.9],
     doors: { gates: [[0, -3, -3]] },
-    players: [{ who: 'rosie', at: ROSIE, yaw: -84, look: [[0, [23.0, 0.1, 10.6], 0.2], [CLINK + 0.1, [25.0, 1.5, 9.9], 0.15, 0.25], [CLINK + 0.55, [24.9, 1.1, 11.75], 0.1, 0.3]], pose: { smile: 0, brow: 0.5, wide: 0.3 }, hands: { R: { grip: 'mug', point: [7.5, 4.1, -3.2], at: [[0, [held[0], held[1] + 0.05, held[2]]]], palm: [[0, [0, 0, 1]]], fingers: [[0, [-0.95, 0.15, 0.1]]] } } }],
-    build: [async s => (await import('../shift.js')).shift('ficus', [22.1, 11.2], [22.5, 13.7])(s), async s => (await import('../swum.js')).swum()(s), guests, async s => (await import('../steam.js')).lamps([{ at: [22.2, 2.3, 9.2], to: [25.1, 1.5, 9.9], k: 6, angle: 0.3 }, { at: [22.6, 2.2, 11.4], to: [25.3, 1.5, 11.95], k: 3.4, angle: 0.35 }])(s)],
+    players: [{ who: 'rosie', at: ROSIE, yaw: -96, look: [[0, [23.0, 0.1, 10.6], 0.2], [CLINK + 0.1, [25.0, 1.5, 9.9], 0.15, 0.25], [CLINK + 0.55, [25.2, 1.1, 11.45], 0.1, 0.3]], pose: { smile: 0, brow: 0.5, wide: 0.3 }, hands: { R: { grip: 'mug', point: [7.5, 4.1, -3.2], at: [[0, [held[0], held[1] + 0.05, held[2]]]], palm: [[0, [0, 0, 1]]], fingers: [[0, [-0.95, 0.15, 0.1]]] } } }],
+    build: [async s => (await import('../shift.js')).shift('ficus', [22.1, 11.2], [22.5, 13.7])(s), async s => (await import('../swum.js')).swum()(s), guests, async s => (await import('../steam.js')).lamps([{ at: [22.2, 2.3, 9.2], to: [25.1, 1.5, 9.9], k: 6, angle: 0.3 }, { at: [22.6, 2.2, 11.4], to: [25.6, 1.5, 11.6], k: 3.6, angle: 0.35 }])(s)],
   },
 };
