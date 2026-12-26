@@ -1,11 +1,11 @@
 // First light: low over the water towards the beach, a gull slips past the lens, then up until all the city lies there to its hills.
 import { row } from './card.js';
-import { morning, grade, over, LOOK } from './morning.js';
+import { morning, aloft, over, LOOK } from './morning.js';
 /** Gulls: place at second 0, bearing, metres a second. They fly as fast as the lens, and the first crosses it at the cue. */
 const GULLS = [[2190.4, 3.1, 2345.1, -22.37, 277.2, 0], [2193.1, 4.6, 2337.8, -23.43, 278.8, 0], [2178.8, 6.6, 2333.5, -23.86, 280.7, 0], [2192.7, 9.4, 2316, -26.32, 282.4, 0]];
 export default {
   id: 'sea', file: '01_sea', beats: row('sea').beats, ...LOOK, sun: morning(), ev: .2, take: 3, sea: 1, cells: { reach: 3600, max: 150 },
-  build: [grade(), ['gulls', GULLS]],
+  build: [aloft(), ['gulls', GULLS]],
   words: [over('sea', 'Every morning', { t: .3 })],
   cam: { f: 0, fine: 2, hand: .1, keys: [
     { t: 0, p: [2196, 2.4, 2345], look: [1500, 72, 1000], mm: 34, roll: -3 },
