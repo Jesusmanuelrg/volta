@@ -1,8 +1,8 @@
 """The noises of the Norrsken film, shot by shot, each in the room where it happens (tools/score3.py)."""
 import numpy as np
 from score2_band import R, both, ease, hp, lp, shape
-from score2_city import applause, babble, gull, roar, sea, steps, wander, whistle, whoosh, wide, wind
-from score3_house import GATE, bubbles, clink, cup, drop, gate, hum, inhale, lap, lift, milk, pip, revolving, sigh, sleeve, slide, spacebar, splash, swifts, tick, tray, under
+from score2_city import applause, babble, gull, roar, rustle, sea, steps, wander, whistle, whoosh, wide, wind
+from score3_house import GATE, bubbles, clink, cup, drop, finger, gate, hum, inhale, lap, lift, milk, pip, revolving, sigh, sleeve, slide, spacebar, splash, swifts, tick, tray, under
 
 
 def hush(seconds, v=.5):
@@ -112,12 +112,15 @@ class Film:
             self.desk.put('air', tick(k % 2), a + k, .45, .55)
         for k in range(4):
             self.desk.put('air', pip(74 + (0, 2, 4, 7)[k], .8), t.cue('interview', 'list'), 1.0, .2, k * .055)
-        self.desk.put('air', pip(76, .8), t.cue('interview', 'move'), 1.0, .2)
+        self.desk.put('air', rustle(.42, .8), t.cue('interview', 'ticket'), .8, -.1)
+        for at, g in ((0, 1), (.25, .7)):
+            self.desk.put('air', finger(.9), t.cue('interview', 'tap') + at, 1.3 * g, -.1)
+        for name, m in (('move', 76), ('move2', 78)):
+            self.desk.put('air', pip(m, .8), t.cue('interview', name), 1.0, .2)
         self.desk.put('air', spacebar(.9), t.cue('interview', 'pick'), 1.1, .1)
         self.desk.put('air', pip(81, .9), t.cue('interview', 'pick'), 1.1, .2, .012)
-        mug = t.cue('interview', 'mug')
-        self.desk.put('air', slide(1.0 * self.B, 62, 69, .8), mug, 1.0, .10)
-        self.desk.put('office', slide(1.0 * self.B, 62, 69, .8), mug, .6, .10)
+        for place, g in (('air', 1.0), ('office', .6)):
+            self.desk.put(place, slide(1.26, 74, 69, .8), t.cue('interview', 'mug'), g, .10, .02)
 
     def spa(self):
         t = self.table
