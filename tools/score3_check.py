@@ -18,7 +18,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, 'work', 'film', 'norrsken')
 STARTS = dict(
     music='inside.chord sagrada.cross zoom.rush zoom.stop1 zoom.stop2 card.beep up.steps up.sign interview.hired roof.lift end.name end.beep',
-    noises='sea.gull card.open fika.steam fika.cup interview.list interview.move interview.pick spa.splash spa.hum spa.eye mugs.clink roof.cheers end.under end.address',
+    noises='sea.gull card.open fika.steam fika.cup interview.tap interview.list interview.move interview.move2 interview.pick spa.splash spa.hum spa.eye mugs.clink roof.cheers end.under end.address',
 )
 STOPS = 'zoom.stop3'
 
