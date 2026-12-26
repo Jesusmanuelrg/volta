@@ -1,14 +1,15 @@
 import { Level } from './level.mjs';
+import { changing, rain } from './changing.mjs';
 import { circle, oblong } from './kit.mjs';
 import { FONT, lobby, word } from './storeys.mjs';
 import { COLUMNS, GROUND, LIFTS } from '../../src/norrsken/plan.js';
 const PI = Math.PI,
   OAK = '#a8693c',
-  WALL = '#6b675c',
-  SEA = '#4f5a53',
+  WALL = '#6d6559',
+  SEA = '#655d52',
   WARM = [1, 0.86, 0.66],
   PALE = '#fff0d6',
-  FLOOR = '#695f53',
+  FLOOR = '#524a41',
   X0 = 27.4,
   X1 = 72,
   Z0 = 1,
@@ -36,13 +37,13 @@ const PI = Math.PI,
         [43.6, 2.7, 53.4, 7.2],
         [48.7, 7.2, 53.4, 10.4],
       ],
-      water: '#7cc0b4',
+      water: '#bfd9dc',
       steps: [
         { at: [43.6, 4.9], yaw: PI / 2, wide: 1.4 },
         { at: [52.2, 10.4], yaw: 0, wide: 1.3 },
       ],
     },
-    { name: 'jets', title: 'Jet pool', ring: oblong(57.4, 2.7, 66, 5.9), beds: [[57.4, 2.7, 66, 5.9]], water: '#d3ecee', steps: [{ at: [57.4, 4.3], yaw: PI / 2, wide: 1.4 }] },
+    { name: 'jets', title: 'Jet pool', ring: oblong(57.4, 2.7, 66, 5.9), beds: [[57.4, 2.7, 66, 5.9]], water: '#e4ecea', steps: [{ at: [57.4, 4.3], yaw: PI / 2, wide: 1.4 }] },
     {
       name: 'skylight',
       title: 'Warm pool',
@@ -54,10 +55,10 @@ const PI = Math.PI,
         [65.7, 12.5],
       ],
       beds: [[60.7, 9.2, 65.7, 12.5]],
-      water: '#8fd0ad',
+      water: '#c2dfd0',
       steps: [{ at: [65.7, 11.2], yaw: -PI / 2, wide: 1.3 }],
     },
-    { name: 'cold', title: 'Cold plunge', ring: oblong(37.7, 9.7, 39.9, 12.6), beds: [[37.7, 9.7, 39.9, 12.6]], water: '#5fa3c4', steps: [{ at: [39.2, 9.7], yaw: PI, wide: 1.1 }] },
+    { name: 'cold', title: 'Cold plunge', ring: oblong(37.7, 9.7, 39.9, 12.6), beds: [[37.7, 9.7, 39.9, 12.6]], water: '#aecbdc', steps: [{ at: [39.2, 9.7], yaw: PI, wide: 1.1 }] },
   ];
 
 /** The spa under the house: from the lifts and the stairs along a way of wood to the changing rooms, across to the showers and the four pools, the sauna with the red room beside it, the steam room and a place to rest. */
@@ -95,8 +96,8 @@ export function spa() {
     }
   arrive(L);
   way(L);
-  changing(L, { x0: X0, z0: WAY + 0.2, x1: 36.4, z1: Z1 }, 29.6, 'Vestuario · Women');
-  changing(L, { x0: 36.6, z0: WAY + 0.2, x1: 45.5, z1: Z1 }, 38.7, 'Vestuario · Men');
+  changing(L, { x0: X0, z0: WAY + 0.2, x1: 36.4, z1: Z1 }, 29.6, 'women', 'Vestuario · Women');
+  changing(L, { x0: 36.6, z0: WAY + 0.2, x1: 45.5, z1: Z1 }, 38.7, 'men', 'Vestuario · Men');
   care(L);
   for (const p of POOLS) pool(L, p);
   heat(L);
@@ -114,7 +115,7 @@ const LOBBY = [27.8, LIFTS[0].door, 36.35, WAY],
   ];
 
 /** A ledge along a wall with a line of light behind it that washes the wall above; seen from the right hand of whoever walks from a to b. */
-function glow(L, a, b, h, { power = 1.5, deep = 0.22, color = WARM, line = PALE, seat = false } = {}) {
+function glow(L, a, b, h, { power = 1.9, deep = 0.22, color = WARM, line = PALE, seat = false } = {}) {
   const l = Math.hypot(b[0] - a[0], b[1] - a[1]),
     ux = (b[0] - a[0]) / l,
     uz = (b[1] - a[1]) / l;
@@ -122,8 +123,10 @@ function glow(L, a, b, h, { power = 1.5, deep = 0.22, color = WARM, line = PALE,
     q.box(-l / 2, seat ? L.y : L.y + h - 0.08, 0, l / 2, L.y + h, deep, 'cement', { color: '#575248', lit: seat });
     q.box(-l / 2, L.y + h, 0.015, l / 2, L.y + h + 0.022, 0.045, 'glow', { color: line, lit: false });
   });
-  for (let i = 0; i < l - 0.2; i += 0.9)
-    L.lamps.push({ kind: 'ball', x: a[0] + ux * (i + 0.45) - uz * 0.14, y: L.y + h + 0.1, z: a[1] + uz * (i + 0.45) + ux * 0.14, r: 0.05, power, reach: 6, color });
+  const n = Math.max(1, Math.round(l / 0.8)),
+    long = l / n;
+  for (let i = 0; i < n; i++)
+    L.lamps.push({ kind: 'up', x: a[0] + ux * (i + 0.5) * long - uz * 0.17, y: L.y + h + 0.03, z: a[1] + uz * (i + 0.5) * long + ux * 0.17, r: 0.03, w: Math.abs(ux) * long + 0.02, d: Math.abs(uz) * long + 0.02, power: power * 2.4, reach: 6, color });
 }
 /** A wall of terracotta blocks with triangular openings from floor to ceiling, one sees through it. */
 function lattice(L, a, b, y1 = L.top - 0.45) {
@@ -237,82 +240,6 @@ function stairhall(L) {
   L.marks.rooms.stairs = { at: [48.2, 25.6], yaw: 0 };
 }
 
-/** A changing room: lockers of rust red wood along one side, basins and lit mirrors along the other, a bench of leather between them, showers at the end. */
-function changing(L, r, door, name) {
-  const S = L.solid,
-    y = L.y,
-    rust = '#8e4a35',
-    far = r.z1 - 2.5,
-    m = (r.x0 + r.x1) / 2,
-    pale = { color: '#d5cbbb' };
-  if (r.x0 > X0) L.wall([r.x0 - 0.1, r.z0], [r.x0 - 0.1, r.z1], { finish: 'paint', color: '#d5cbbb', back: 'paint' });
-  S.slab(oblong(r.x0, r.z0, r.x1, r.z1), y + 0.004, 'spatile', { color: '#cfc7ba' });
-  S.slab(oblong(r.x0, r.z0, r.x1, r.z1), L.top - 0.004, 'white', { up: false });
-  S.wall([r.x0 + 0.01, r.z1], [r.x0 + 0.01, r.z0], y, L.top, 'paint', pale);
-  S.wall([r.x1 - 0.01, r.z0], [r.x1 - 0.01, r.z1], y, L.top, 'paint', pale);
-  const n = Math.floor((far - r.z0 - 1.4) / 0.42);
-  S.box(r.x1 - 0.55, y, r.z0 + 0.9, r.x1, y + 2.3, r.z0 + 0.9 + n * 0.42, 'wood', { color: rust });
-  for (let i = 0; i < n; i++)
-    for (const [a, b] of [
-      [0.06, 1.14],
-      [1.16, 2.24],
-    ]) {
-      const z = r.z0 + 0.9 + i * 0.42;
-      S.box(r.x1 - 0.57, y + a, z + 0.008, r.x1 - 0.55, y + b, z + 0.412, 'wood', { color: '#9a5340', skip: 'X', lit: false });
-      S.box(r.x1 - 0.585, y + (a + b) / 2, z + 0.34, r.x1 - 0.57, y + (a + b) / 2 + 0.05, z + 0.37, 'black', { skip: 'X', lit: false });
-    }
-  L.block(r.x1 - 0.28, r.z0 + 0.9 + (n * 0.42) / 2, 0.29, (n * 0.42) / 2, y, L.top);
-  const v0 = r.z0 + 1.6,
-    v1 = far - 1.2,
-    basins = Math.floor((v1 - v0) / 1.05);
-  S.box(r.x0, y + 0.78, v0, r.x0 + 0.52, y + 0.86, v1, 'marble', { color: '#e7e0d4' });
-  S.box(r.x0, y, v0, r.x0 + 0.48, y + 0.78, v0 + 0.5, 'wood', { color: rust });
-  S.box(r.x0, y, v1 - 0.5, r.x0 + 0.48, y + 0.78, v1, 'wood', { color: rust });
-  L.block(r.x0 + 0.26, (v0 + v1) / 2, 0.27, (v1 - v0) / 2, y, y + 0.9);
-  for (let i = 0; i < basins; i++) {
-    const z = v0 + ((i + 0.5) * (v1 - v0)) / basins;
-    S.disc(r.x0 + 0.27, y + 0.97, z, 0.19, 0.11, 'ceramic', { sides: 24 });
-    S.box(r.x0 + 0.015, y + 1.12, z - 0.34, r.x0 + 0.03, y + 2.02, z + 0.34, 'gloss', { color: '#a9b8ba', lit: false });
-    for (const s of [-1, 1]) S.box(r.x0 + 0.03, y + 1.12, z + s * 0.36 - 0.015, r.x0 + 0.05, y + 2.02, z + s * 0.36 + 0.015, 'glow', { color: '#fff5e6', lit: false });
-    L.lamps.push({ kind: 'ball', x: r.x0 + 0.3, y: y + 1.6, z, r: 0.1, power: 0.9, reach: 5, color: [1, 0.94, 0.85] });
-  }
-  S.box(m - 0.24, y + 0.06, r.z0 + 2.2, m + 0.24, y + 0.46, far - 1.6, 'leather', { color: '#b0702f' });
-  L.block(m, (r.z0 + far + 0.6) / 2, 0.24, (far - r.z0 - 3.8) / 2, y, y + 0.46);
-  for (let i = 0; i < 4; i++) for (const s of [-1, 1]) L.seats.push({ x: m + s * 0.14, z: r.z0 + 2.7 + (i * (far - r.z0 - 4.8)) / 3, y: y + 0.46, yaw: s * PI * 0.5, name: 'bench' });
-  for (let i = 0; i < 3; i++) {
-    const z = r.z0 + 2 + i * 2.4;
-    S.rod([m - 0.5, L.top - 0.32, z], [m + 0.5, L.top - 0.32, z], 0.035, 'glow', { color: '#fff3e0', sides: 10 });
-    for (const s of [-0.35, 0.35]) S.rod([m + s, L.top - 0.3, z], [m + s, L.top, z], 0.006, 'black', { sides: 4 });
-    L.lamps.push({ kind: 'area', x: m, y: L.top - 0.36, z, w: 1, d: 0.06, power: 2.2, color: [1, 0.94, 0.86] });
-  }
-  const bays = 4,
-    w = (r.x1 - r.x0) / bays;
-  S.wall([r.x1, r.z1 - 0.02], [r.x0, r.z1 - 0.02], y, L.top, 'mosaic', { color: '#8d8577' });
-  for (let i = 0; i < bays; i++) {
-    const x = r.x0 + i * w;
-    if (i) {
-      S.box(x - 0.04, y, far + 0.9, x + 0.04, y + 2.2, r.z1, 'mosaic', { color: '#8d8577' });
-      L.block(x, (far + 0.9 + r.z1) / 2, 0.04, (r.z1 - far - 0.9) / 2, y, y + 2.2);
-    }
-    shower(L, x + w / 2, r.z1 - 0.03, PI);
-    L.glass.wall([x + 0.1, far + 0.92], [x + w * 0.48, far + 0.92], y + 0.05, y + 2.1, 'gloss', { color: '#dbe9e6' });
-    L.fence([x + 0.05, far + 0.92], [x + w * 0.48, far + 0.92], y, y + 2.1);
-    L.downlight(x + w / 2, r.z1 - 0.8, 0.8, 0.07);
-  }
-  L.sign(word(name, 46, '#fff4e4'), door + 1.55, y + 1.72, WAY + 0.03, PI, 1.7, 0.28, { glow: true, fine: 260 });
-  L.marks.rooms[name.endsWith('Women') ? 'women' : 'men'] = { at: [m - 1.4, r.z0 + 2.4], yaw: PI };
-}
-/** A shower on a wall: pipe, head and tap. yaw: where whoever stands under it looks when the wall is behind (0 is the beach). */
-function shower(L, x, z, yaw) {
-  L.solid.at(x, L.y, z, yaw, q => {
-    q.rod([0, 0.95, 0.04], [0, 2.15, 0.04], 0.012, 'steel', { sides: 8 });
-    q.rod([0, 2.15, 0.04], [0, 2.15, 0.42], 0.012, 'steel', { sides: 8 });
-    q.disc(0, 2.14, 0.42, 0.12, 0.02, 'steel', { sides: 20 });
-    q.box(-0.08, 1.02, 0.01, 0.08, 1.1, 0.07, 'steel', { lit: false });
-    q.box(-0.4, 0.004, 0.72, 0.4, 0.008, 0.78, 'black', { lit: false });
-  });
-}
-
 /** Two small rooms on the dry side: a couch for massage, and the tank one floats in. */
 function care(L) {
   const S = L.solid,
@@ -345,7 +272,7 @@ function care(L) {
   L.block(59.1, 20.3, 0.88, 1.32, y, y + 1.3);
   L.marks.beds.float = { x: 59.1, z: 20.4, y: +(y + 0.45).toFixed(2), yaw: 0, back: 0, long: 2.2 };
   L.lamps.push({ kind: 'ball', x: 59.1, y: y + 1.6, z: 18.6, r: 0.2, power: 2.4, reach: 6, color: [0.45, 0.68, 1] });
-  shower(L, 57.2, z1 - 0.03, PI);
+  rain(L, 57.2, z1 - 0.03, PI, false);
   L.sign(word('Float', 50, '#fff4e4'), 60.6, y + 1.72, WAY, PI, 0.8, 0.28, { glow: true });
 }
 
@@ -354,7 +281,7 @@ function pool(L, { name, title, ring, beds, water, steps }) {
   const S = L.solid,
     y = L.y,
     low = y - DEEP,
-    tile = { color: '#a9bdb4' },
+    tile = { color: '#c3cfd0' },
     n = ring.length,
     cx = ring.reduce((s, p) => s + p[0], 0) / n,
     cz = ring.reduce((s, p) => s + p[1], 0) / n,
@@ -372,10 +299,10 @@ function pool(L, { name, title, ring, beds, water, steps }) {
           s = AREA(ring) > 0 ? 1 : -1;
         return [p[0] + (s * k * (nu[0] + nv[0])) / c, p[1] + (s * k * (nu[1] + nv[1])) / c];
       });
-  S.slab(ring, low, 'mosaic', tile);
-  S.slab(grown(0.32), y + 0.006, 'marble', { color: '#8f897b', holes: [ring] });
+  S.slab(ring, low, 'pooltile', tile);
+  S.slab(grown(0.32), y + 0.006, 'spatile', { color: '#6f665a', holes: [ring] });
   const wise = AREA(ring) > 0 ? ring : ring.slice().reverse();
-  wise.forEach((p, i) => S.wall(p, wise[(i + 1) % n], low, y, 'mosaic', { color: '#93aaa0' }));
+  wise.forEach((p, i) => S.wall(p, wise[(i + 1) % n], low, y, 'pooltile', { color: '#a9b8ba' }));
   L.glass.slab(ring, y - WATER, 'water', { color: water, lit: false });
   L.hole(ring);
   for (const [a, b, c, d] of beds) L.floors.push({ kind: 'flat', x0: a, z0: b, x1: c, z1: d, y: low, sound: 'stone', top: 3, id: -1 });
@@ -392,7 +319,7 @@ function pool(L, { name, title, ring, beds, water, steps }) {
         const a = P(i * run, -half),
           b = P((i + 1) * run, half),
           top = y - up * (i + 1);
-        if (i < count - 1) S.box(Math.min(a[0], b[0]), low, Math.min(a[1], b[1]), Math.max(a[0], b[0]), top, Math.max(a[1], b[1]), 'mosaic', { color: '#c3d3ca', skip: 'y', lit: true });
+        if (i < count - 1) S.box(Math.min(a[0], b[0]), low, Math.min(a[1], b[1]), Math.max(a[0], b[0]), top, Math.max(a[1], b[1]), 'pooltile', { color: '#dfe6e6', skip: 'y', lit: true });
       }
       L.steps(at, end, wide, y, low, 'stone', { steps: count });
       for (const t of [-half, half]) {
@@ -434,7 +361,7 @@ function pool(L, { name, title, ring, beds, water, steps }) {
     for (let k = 0; k < lights; k++) {
       const [x, z] = at(((k + 0.5) * l) / lights),
         d = Math.hypot(cx - x, cz - z);
-      L.lamps.push({ kind: 'ball', x: x + ((cx - x) / d) * 0.2, y: y - 0.4, z: z + ((cz - z) / d) * 0.2, r: 0.08, power: 0.95, reach: 5, color: name === 'cold' ? [0.5, 0.8, 1] : [0.68, 0.96, 0.9] });
+      L.lamps.push({ kind: 'ball', x: x + ((cx - x) / d) * 0.2, y: y - 0.4, z: z + ((cz - z) / d) * 0.2, r: 0.08, power: 1.9, reach: 5, color: name === 'skylight' ? [0.7, 1, 0.9] : [0.74, 0.9, 1] });
     }
   });
   L.marks.pools[name] = { ring, water: +(y - WATER).toFixed(2), floor: +low.toFixed(2), steps: ways };
@@ -443,7 +370,7 @@ function pool(L, { name, title, ring, beds, water, steps }) {
 const AREA = R => R.reduce((s, p, i) => s + p[0] * R[(i + 1) % R.length][1] - R[(i + 1) % R.length][0] * p[1], 0);
 
 /** Two rows of planks to sit on along a line of points, the upper one against the wall; light under both. */
-function benches(L, line, { finish = 'deck', color = '#a5673c', line: tone = '#f4f0ff', tint = [0.9, 0.88, 1], power = 0.7, name }) {
+function benches(L, line, { finish = 'deck', color = '#a5673c', line: tone = '#ffd9e4', tint = [1, 0.62, 0.78], power = 1.1, name }) {
   const S = L.solid,
     y = L.y;
   for (let i = 1; i < line.length; i++) {
@@ -505,7 +432,7 @@ function heat(L) {
     z1 = 8.25,
     low = y + 2.42,
     wood = { color: '#a4663b' };
-  S.slab(oblong(x0, Z0, mid, z1), y + 0.004, 'spatile', { color: '#9a958b' });
+  S.slab(oblong(x0, Z0, mid, z1), y + 0.004, 'stonefloor', { color: '#8d877c' });
   S.wall([x0 + 0.02, z1], [x0 + 0.02, Z0 + 0.02], y, low, 'slats', { color: '#a4663b' });
   S.wall([x0, Z0 + 0.02], [mid, Z0 + 0.02], y, low, 'slats', { color: '#a4663b' });
   S.slab(oblong(x0, Z0, mid, z1), low, 'deck', { up: false, ...wood });
@@ -523,7 +450,7 @@ function heat(L) {
       q.box(0, y + 1.38, 0, l, y + 1.44, 0.16, 'wood', wood);
       q.box(0, y + 1.445, 0.02, l, y + 1.46, 0.05, 'glow', { color: '#f1ecff', lit: false });
     });
-    for (let i = 0.5; i < l; i += 1.1) L.lamps.push({ kind: 'ball', x: a[0] + ((b[0] - a[0]) * i) / l + (a[0] === b[0] ? 0.12 : 0), y: y + 1.6, z: a[1] + ((b[1] - a[1]) * i) / l + (a[1] === b[1] ? 0.12 : 0), r: 0.05, power: 0.75, reach: 5, color: [0.95, 0.88, 0.95] });
+    for (let i = 0.5; i < l; i += 1.1) L.lamps.push({ kind: 'ball', x: a[0] + ((b[0] - a[0]) * i) / l + (a[0] === b[0] ? 0.12 : 0), y: y + 1.6, z: a[1] + ((b[1] - a[1]) * i) / l + (a[1] === b[1] ? 0.12 : 0), r: 0.05, power: 0.75, reach: 5, color: [1, 0.36, 0.2] });
   }
   S.box(mid - 1.25, y, 5, mid - 0.25, y + 0.72, 6, 'slats', { color: '#8f5631' });
   L.put('stones', mid - 0.75, 5.5, 0, { h: 0.08, scale: [1.1, 1, 1.5] });
@@ -532,7 +459,7 @@ function heat(L) {
   L.marks.rooms.sauna = { at: [30.6, 7.2], yaw: 0, door: [mid + 0.7, 7] };
 
   const red = { color: '#8c3a26' };
-  S.slab(oblong(mid, Z0, x1, z1), y + 0.004, 'spatile', { color: '#6d5148' });
+  S.slab(oblong(mid, Z0, x1, z1), y + 0.004, 'stonefloor', { color: '#6d5148' });
   L.wall([mid + 0.05, Z0 + 0.06], [x1, Z0 + 0.06], { finish: 'lattice', back: 'lattice', solid: false });
   S.wall([x1, z1 - 0.02], [mid, z1 - 0.02], y, L.top, 'slats', red);
   S.slab(oblong(mid, Z0, x1, z1), L.top - 0.004, 'cement', { up: false, color: '#5c463c' });
@@ -565,15 +492,16 @@ function steam(L) {
     z1 = 4.9,
     m = (x0 + x1) / 2,
     low = y + 2.05,
-    stone = { color: '#8e897c' };
-  S.wall([x0, z1], [x0, Z0 + 0.02], y, low, 'spatile', stone);
-  S.wall([x0, Z0 + 0.02], [x1, Z0 + 0.02], y, low + 0.6, 'spatile', stone);
-  S.wall([x1, Z0 + 0.02], [x1, z1], y, low, 'spatile', stone);
+    stone = { color: '#867c6c' };
+  S.wall([x0, z1], [x0, Z0 + 0.02], y, low, 'stonefloor', stone);
+  S.wall([x0, Z0 + 0.02], [x1, Z0 + 0.02], y, low + 0.6, 'stonefloor', stone);
+  S.wall([x1, Z0 + 0.02], [x1, z1], y, low, 'stonefloor', stone);
+  for (const z of [1.9, 2.5, 3.1, 3.7, 4.3]) L.glass.wall([x0, z], [x1, z], y, low + 0.5, 'haze', { color: '#dfe3e2', uv: [[0, 0], [1, 0], [1, 1], [0, 1]] });
   const A = Array.from({ length: 15 }, (_, i) => {
     const t = (i / 14) * 2 - 1;
     return [m + (t * (x1 - x0)) / 2, low + 0.55 * Math.sqrt(Math.max(0, 1 - t * t))];
   });
-  for (let i = 1; i < A.length; i++) S.quad([A[i - 1][0], A[i - 1][1], Z0], [A[i][0], A[i][1], Z0], [A[i][0], A[i][1], z1], [A[i - 1][0], A[i - 1][1], z1], 'mosaic', { color: '#3f4a4a' });
+  for (let i = 1; i < A.length; i++) S.quad([A[i - 1][0], A[i - 1][1], Z0], [A[i][0], A[i][1], Z0], [A[i][0], A[i][1], z1], [A[i - 1][0], A[i - 1][1], z1], 'mosaic', { color: '#4a4843' });
   S.wall([x1 + 0.1, z1 + 0.05], [x1 + 0.1, Z0], y, L.top, 'cement', { color: SEA });
   S.wall([x0 - 0.1, Z0], [x0 - 0.1, z1 + 0.05], y, L.top, 'cement', { color: SEA });
   S.wall([x0 - 0.1, z1 + 0.05], [x1 + 0.1, z1 + 0.05], y + 2.15, L.top, 'cement', { color: SEA });
@@ -581,9 +509,9 @@ function steam(L) {
   L.fence([x0 - 0.05, Z0], [x0 - 0.05, z1]);
   L.fence([x1 + 0.05, Z0], [x1 + 0.05, z1]);
   L.screen([x0 - 0.1, z1], [x1 + 0.1, z1], { bars: 1.6, holes: [{ from: 2.7, to: 3.65, y1: y + 2.1, leaf: 1 }], y1: y + 2.16, color: '#3a3d3c' });
-  benches(L, [[x0 + 0.02, z1 - 0.3], [x0 + 0.02, Z0 + 0.03]], { name: 'Steam', finish: 'spatile', color: '#a09a8b', line: '#fff3d8', tint: [1, 0.93, 0.78], power: 1 });
-  benches(L, [[x0 + 1.24, Z0 + 0.03], [x1 - 0.05, Z0 + 0.03]], { name: 'Steam', finish: 'spatile', color: '#a09a8b', line: '#fff3d8', tint: [1, 0.93, 0.78], power: 1 });
-  L.lamps.push({ kind: 'ball', x: m, y: y + 2.2, z: 3, r: 0.1, power: 0.9, reach: 5, color: [0.55, 0.75, 1] });
+  benches(L, [[x0 + 0.02, z1 - 0.3], [x0 + 0.02, Z0 + 0.03]], { name: 'Steam', finish: 'stonefloor', color: '#8d8373', line: '#fff6e6', tint: [1, 0.92, 0.78], power: 2.6 });
+  benches(L, [[x0 + 1.24, Z0 + 0.03], [x1 - 0.05, Z0 + 0.03]], { name: 'Steam', finish: 'stonefloor', color: '#8d8373', line: '#fff6e6', tint: [1, 0.92, 0.78], power: 2.6 });
+  for (const [x, z] of [[39, 2.6], [40.4, 3.4]]) L.lamps.push({ kind: 'ball', x, y: y + 1.7, z, r: 0.3, power: 0.75, reach: 5, color: [1, 0.93, 0.82] });
   L.marks.rooms.steam = { at: [40, 3.9], yaw: 0, door: [40.4, 5.7] };
   L.sign(word('Steam', 50, '#fff4e4'), 38.6, y + 2.5, z1 + 0.07, 0, 0.9, 0.28, { glow: true });
 }
@@ -598,7 +526,7 @@ function wet(L) {
   L.block(48.3, 1.25, 6.9, 0.26, y, y + 1);
   for (let i = 0; i < 4; i++) {
     const x = 45.1 + i * 1.15;
-    shower(L, x, WET - 0.06, PI);
+    rain(L, x, WET - 0.06, PI, false);
     S.box(x + 0.54, y, WET - 1.1, x + 0.6, y + 2.1, WET - 0.05, 'mosaic', { color: '#5f665f' });
     L.block(x + 0.57, WET - 0.58, 0.04, 0.53, y, y + 2.1);
     L.downlight(x, WET - 0.6, 0.7, 0.06);
@@ -625,12 +553,12 @@ function wet(L) {
   L.core({ x0: 68, z0: Z0, x1: X1, z1: 7.5 }, 'cement', { color: SEA });
   L.marks.rooms.jets = { at: [56.2, 4.3], yaw: PI / 2 };
 
-  L.wall([59.4, 7.4], [59.4, 10.3], { finish: 'cement', color: '#4d5f58', back: 'cement', backcolor: SEA });
-  L.wall([59.4, 11.7], [59.4, WET], { finish: 'cement', color: '#4d5f58', back: 'cement', backcolor: SEA });
+  L.wall([59.4, 7.4], [59.4, 10.3], { finish: 'cement', color: '#6a6157', back: 'cement', backcolor: SEA });
+  L.wall([59.4, 11.7], [59.4, WET], { finish: 'cement', color: '#6a6157', back: 'cement', backcolor: SEA });
   for (const s of [-1, 1]) S.wall(s > 0 ? [59.45, 10.3] : [59.35, 11.7], s > 0 ? [59.45, 11.7] : [59.35, 10.3], y + 2.3, L.top, 'cement', { color: SEA, lit: false });
-  S.wall([70.6, 7.46], [70.6, WET], y, L.top, 'cement', { color: '#4d5f58' });
-  L.core({ x0: 70.6, z0: 7.5, x1: X1, z1: WET }, 'cement', { color: '#4d5f58' });
-  L.wall([X1, WET], [61.4, WET], { finish: 'cement', color: SEA, back: 'cement', backcolor: '#4d5f58' });
+  S.wall([70.6, 7.46], [70.6, WET], y, L.top, 'cement', { color: '#6a6157' });
+  L.core({ x0: 70.6, z0: 7.5, x1: X1, z1: WET }, 'cement', { color: '#6a6157' });
+  L.wall([X1, WET], [61.4, WET], { finish: 'cement', color: SEA, back: 'cement', backcolor: '#6a6157' });
   glow(L, [70.55, 7.6], [70.55, 13.9], 0.5, { power: 0.9, seat: true, deep: 0.45 });
   L.block(70.32, 10.7, 0.24, 3.2, y, y + 0.5);
   for (const z of [8.8, 10, 12.6]) L.seats.push({ x: 70.2, z, y: y + 0.5, yaw: -PI / 2, name: 'bench' });
@@ -665,5 +593,5 @@ function skylight(L) {
     S.slab(R, up, 'white', { up: false, color: '#b9cdc3', holes: i < 3 ? [next] : [], lit: false });
     h = up;
   }
-  L.lamps.push({ kind: 'area', x: c[0], y: L.top - 0.02, z: c[1], w: 2.6, d: 1.6, power: 9, reach: 9, color: [0.74, 1, 0.9] });
+  L.lamps.push({ kind: 'area', x: c[0], y: L.top - 0.02, z: c[1], w: 2.6, d: 1.6, power: 10, reach: 9, color: [0.84, 1, 0.97] });
 }

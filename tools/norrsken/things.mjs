@@ -1,4 +1,5 @@
 import { Bag, circle, hash } from './kit.mjs';
+import { MACHINES } from './machines.mjs';
 import { numberOf, rgb } from '../../src/norrsken/finishes.js';
 const PI = Math.PI,
   OAK = '#c39a6b',
@@ -1501,7 +1502,7 @@ export const THINGS = {
 /** Builds every thing once: { name: Bag }. */
 export function library() {
   const L = {};
-  for (const [name, make] of Object.entries(THINGS)) {
+  for (const [name, make] of Object.entries({ ...THINGS, ...MACHINES })) {
     const b = new Bag();
     make(b);
     L[name] = b;

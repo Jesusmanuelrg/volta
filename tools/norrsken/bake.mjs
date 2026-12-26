@@ -10,17 +10,19 @@ import { albedo } from '../../src/norrsken/finishes.js';
 import { DEEP, TIP } from '../../src/norrsken/plan.js';
 const args = process.argv.slice(2),
   QUICK = args.includes('--quick'),
+  ONLY = args.find(a => a.startsWith('--only='))?.slice(7).split(',').map(Number),
+  SMALL = QUICK && !ONLY,
   OUT = path.join(ROOT, 'public/data/norrsken'),
   t0 = Date.now(),
   say = (...a) => console.log(`${((Date.now() - t0) / 1000).toFixed(1).padStart(6)} s`, ...a);
 fs.mkdirSync(OUT, { recursive: true });
 /** Dots a metre in the light maps, their width, and the brightest light a map can hold. */
-const DOTS = QUICK ? 5 : 8,
-  WIDE = QUICK ? 1280 : 2048,
+const DOTS = SMALL ? 5 : 8,
+  WIDE = SMALL ? 1280 : 2048,
   MOST = 6;
 /** Small or thin things that would cost much and shade little. */
 const LIGHTWEIGHT =
-  /^(laptop|monitor|mug|linelamp|spot|cups|croissant|bun|till|grinder|vine|ledgefern|bulb|globe|dome|sagedome|amber|cone|kettlebell|towels|hanger|tablelamp|tree|bushes|floorbox|branch|cylinder|cube|lantern|grass|bougain|bed|pothos)$/;
+  /^(laptop|monitor|mug|linelamp|spot|cups|croissant|bun|till|grinder|vine|ledgefern|bulb|globe|dome|sagedome|amber|cone|kettlebell|towels|hanger|tablelamp|tree|bushes|floorbox|branch|cylinder|cube|lantern|grass|bougain|bed|pothos|holepanel)$/;
 
 const L = library(),
   levels = house();
@@ -180,11 +182,88 @@ levels.forEach((l, a) => {
     }
   }
 });
+/** With --only=-1,0 just these levels are lit anew. The others keep the light of the last bake, which must have had the same geometry there: their pictures are read back and shine on into the rooms that are worked out. */
+const decode = v => (v / 255) ** 2 * MOST;
+async function earlier() {
+  const n = dots.pos.length / 3,
+    m = points.length / 3,
+    K = { day: new Float32Array(n * 3), lamp: new Float32Array(n * 3), fixed: new Uint8Array(n), pday: new Float32Array(m * 18), plamp: new Float32Array(m * 18), still: new Uint8Array(m) };
+  for (const [a, l] of levels.entries()) {
+    if (ONLY.includes(l.id)) continue;
+    const { w, h, index } = sheets[a],
+      { data, info } = await sharp(path.join(OUT, `light${l.id}.webp`)).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+    if (info.width !== w * 2 || info.height !== h) throw new Error(`light${l.id}.webp is ${info.width} x ${info.height} and not ${w * 2} x ${h}: that level has changed, bake it too`);
+    for (let i = 0; i < index.length; i++) {
+      const d = index[i];
+      if (d < 0) continue;
+      const x = i % w,
+        y = (i - x) / w;
+      K.fixed[d] = 1;
+      for (let c = 0; c < 3; c++) {
+        K.day[d * 3 + c] = decode(data[(y * w * 2 + x) * 3 + c]);
+        K.lamp[d * 3 + c] = decode(data[(y * w * 2 + w + x) * 3 + c]);
+      }
+    }
+    const G = grids[a];
+    K.still.fill(1, G.first, G.first + G.nx * G.nz * G.ys.length);
+    const air = await sharp(path.join(OUT, `air${l.id}.webp`)).removeAlpha().raw().toBuffer(),
+      W = G.nx * 6,
+      H = G.nz * G.ys.length;
+    for (let row = 0; row < H; row++)
+      for (let i = 0; i < G.nx; i++)
+        for (let q = 0; q < 6; q++)
+          for (let c = 0; c < 3; c++) {
+            const p = (G.first + row * G.nx + i) * 18 + q * 3 + c,
+              at = (row * W + q * G.nx + i) * 3 + c;
+            K.pday[p] = decode(air[at]);
+            K.plamp[p] = decode(air[H * W * 3 + at]);
+          }
+  }
+  return K;
+}
 const lamps = levels.flatMap(l => l.lamps),
-  E = await shine({ tris: { pos, color, at: where, sheet }, dots, sheets, probes: { pos: points }, lamps, grids, rays: QUICK ? 24 : 96, passes: QUICK ? 3 : 4, say: t => say(t) });
+  kept = ONLY ? await earlier() : null,
+  E = await shine({ tris: { pos, color, at: where, sheet }, dots, sheets, probes: { pos: points }, lamps, grids, rays: QUICK ? 24 : 96, passes: QUICK ? 3 : 4, kept, say: t => say(t) });
 
 const code = v => Math.max(0, Math.min(255, Math.round(Math.sqrt(Math.max(0, v) / MOST) * 255)));
+/** Evens out the noise of the rays: over each patch of a light map, four times in growing steps, but not over the edge of a shadow. */
+function calm(light, { w, index }, chart) {
+  const line = QUICK ? 0.34 : 0.17,
+    was = new Float32Array(chart.w * chart.h * 3),
+    at = (x, y) => index[(chart.y + y) * w + chart.x + x];
+  for (const step of [1, 2, 4, 8]) {
+    if (step * 3 > Math.max(chart.w, chart.h)) break;
+    for (let y = 0; y < chart.h; y++)
+      for (let x = 0; x < chart.w; x++) {
+        const d = at(x, y);
+        if (d < 0) continue;
+        const own = [0, 1, 2].map(c => light[d * 3 + c]),
+          bright = own[0] + own[1] + own[2] + 0.02,
+          sum = [0, 0, 0];
+        let all = 0;
+        for (let v = -2; v <= 2; v++)
+          for (let u = -2; u <= 2; u++) {
+            const X = x + u * step,
+              Y = y + v * step;
+            if (X < 0 || Y < 0 || X >= chart.w || Y >= chart.h) continue;
+            const e = at(X, Y);
+            if (e < 0) continue;
+            const other = light[e * 3] + light[e * 3 + 1] + light[e * 3 + 2] + 0.02,
+              far = Math.log(other / bright) / line,
+              g = Math.exp(-(u * u + v * v) * 0.35 - far * far);
+            all += g;
+            for (let c = 0; c < 3; c++) sum[c] += light[e * 3 + c] * g;
+          }
+        for (let c = 0; c < 3; c++) was[(y * chart.w + x) * 3 + c] = sum[c] / all;
+      }
+    for (let y = 0; y < chart.h; y++) for (let x = 0; x < chart.w; x++) if (at(x, y) >= 0) for (let c = 0; c < 3; c++) light[at(x, y) * 3 + c] = was[(y * chart.w + x) * 3 + c];
+  }
+}
+for (const [a, l] of levels.entries()) if (!ONLY || ONLY.includes(l.id)) for (const q of l.sheet.at) for (const light of [E.day, E.lamp]) calm(light, sheets[a], q);
+say('light evened out');
+
 for (const [a, l] of levels.entries()) {
+  if (ONLY && !ONLY.includes(l.id)) continue;
   const { w, h, index } = sheets[a],
     buf = Buffer.alloc(w * 2 * h * 3),
     mine = new Int32Array(w * h).fill(-1);
@@ -220,12 +299,13 @@ for (const [a, l] of levels.entries()) {
     }
   const f = path.join(OUT, `light${l.id}.webp`);
   await sharp(buf, { raw: { width: w * 2, height: h, channels: 3 } })
-    .webp({ quality: 88, smartSubsample: true })
+    .webp({ quality: 97, smartSubsample: true })
     .toFile(f);
   say(`light map ${l.id}: ${w} x ${h}, ${(fs.statSync(f).size / 1024).toFixed(0)} KB`);
 }
 
 for (const [a, l] of levels.entries()) {
+  if (ONLY && !ONLY.includes(l.id)) continue;
   const G = grids[a],
     { nx, nz, ys } = G,
     W = nx * 6,

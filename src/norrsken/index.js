@@ -9,7 +9,7 @@ import { movingDoors } from './doors.js';
 import { houseFront } from './front.js';
 import { HouseFloors } from './walk.js';
 import { level } from './plan.js';
-import { DEVELOPED } from './skin.js';
+import { mood } from './mood.js';
 import { visit } from './visit.js';
 import { membersOf } from './members.js';
 import { floorMap } from './map.js';
@@ -253,11 +253,14 @@ export class Norrsken {
     this.lights.uBody.value[0].set(x, F.y - this.y, z, 1);
     this.doors.rotor.rotation.y += dt * (this.busy ? 1.8 : 0.45);
     const saved = {};
-    for (const k in DEVELOPED) {
-      saved[k] = LOOK[k];
-      LOOK[k] = DEVELOPED[k];
+    const goal = mood(id, eye.x, eye.z),
+      k = 1 - Math.exp(-dt * 2.4);
+    this.look ??= goal;
+    for (const q in goal) {
+      this.look[q] += (goal[q] - this.look[q]) * k;
+      saved[q] = LOOK[q];
+      LOOK[q] = this.look[q];
     }
-    LOOK.key = level(id).key ?? DEVELOPED.key;
     finish.paint = (r, s, c) => {
       b.swap();
       try {

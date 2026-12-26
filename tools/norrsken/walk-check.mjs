@@ -1,9 +1,11 @@
 import { house } from './house.mjs';
+import { library } from './things.mjs';
 import { HouseFloors } from '../../src/norrsken/walk.js';
 import { CLIMB } from './stairwell.mjs';
 import { FIRMS, FLOORS, GROUND, LIFTS, TIERS, WELL, level, toOwn, toWorld } from '../../src/norrsken/plan.js';
 
 const storeys = house(),
+  parts = library(),
   floors = new HouseFloors(storeys, 0),
   west = (WELL.x0 + WELL.gap[0]) / 2,
   east = (WELL.gap[1] + WELL.x1) / 2,
@@ -136,6 +138,8 @@ while (queue.length) {
 }
 const reached = ([a, b]) => [-1, 0, 1].some(u => [-1, 0, 1].some(v => open.has(`${Math.round(a * 4) + u},${Math.round(b * 4) + v}`)));
 for (const [name, r] of Object.entries(marks.rooms)) for (const at of [r.at, r.door].filter(Boolean)) if (!reached(at)) say(`spa: nobody gets to ${name} at ${at}`);
+for (const [name, c] of Object.entries(marks.change))
+  for (const at of [c.locker.stand, c.shower.front, c.shower.stand]) if (!reached(at)) say(`${name}, changing: nobody gets to ${at}`);
 for (const [name, b] of Object.entries(marks.beds)) if (![0, 1, 2, 3, 4, 5, 6, 7].some(k => reached([b.x + Math.cos((k * Math.PI) / 4) * 1.05, b.z + Math.sin((k * Math.PI) / 4) * 1.4]))) say(`spa: nobody gets to the couch ${name}`);
 /** Room for one who stands there, and a clear line between two places on one storey. */
 const stands = (id, [x, z], who) => {
@@ -161,6 +165,31 @@ for (const [a, b, who] of [
   stands(0, b, who);
   sees(0, a, b, who);
 }
+/** Every place of the ground floor one gets to from the reception of the studio, and the rooms, machines and marks one must be able to walk up to. */
+const walked = new Set(),
+  next = [[41.2, 15.4]];
+while (next.length) {
+  const [a, b] = next.pop(),
+    key = `${Math.round(a * 5)},${Math.round(b * 5)}`,
+    [X, Z] = toWorld(a, b),
+    h = floors.height(X, Z, 0);
+  if (walked.has(key) || h === null || h < 0 || h > 0.06 || floors.resolve({ x: X, z: Z }, 0.28, h)) continue;
+  walked.add(key);
+  for (const [u, v] of [[0.2, 0], [-0.2, 0], [0, 0.2], [0, -0.2]]) next.push([a + u, b + v]);
+}
+const near = ([a, b], r) => [...walked].some(k => Math.hypot(k.split(',')[0] / 5 - a, k.split(',')[1] / 5 - b) < r),
+  ground = storeys.find(l => l.id === 0);
+for (const q of ground.things) if (/^(halfrack|smith|legpress|platepress|curvetread|airbike|cablerow|cabletower|handweights|medballs|adjbench|cyclebike)$/.test(q.name) && q.y < 0.1 && !near([q.x, q.z], 1.9)) say(`nobody gets to the ${q.name} at ${q.x}, ${q.z}`);
+for (const [name, at, r] of [['treadmill', ground.marks.treadmill, 1.3], ['bench', ground.marks.bench, 1], ['stretch', [45, 7.6], 0.3], ['stretch, friend', [46.6, 7.15], 0.3], ['Shala', ground.marks.shala, 0.3], ['Zendo', [GROUND.studio.zendo.x, GROUND.studio.zendo.z], 0.5], ['bikes', ground.marks.cycle, 1]]) if (!near(at, r)) say(`nobody gets to ${name} at ${at}`);
+/** Nothing one can bump into may stand in a room without a body. */
+for (const l of storeys)
+  for (const q of l.things) {
+    const T = parts[q.name],
+      tall = Math.max(...T.p.filter((_, i) => i % 3 === 1)) * q.scale[1];
+    if (q.y - l.y > 0.3 || tall < 0.42 || /^(mat|tree|bushes|bed|grass|holepanel|niche|booth|desk|curvesofa|tablelamp|fridge|ledgefern|clubtable|meetround)$/.test(q.name)) continue;
+    const [X, Z] = toWorld(q.x, q.z);
+    if (!floors.resolve({ x: X, z: Z }, 1.45, q.y)) say(`floor ${l.id}: one walks through the ${q.name} at ${q.x.toFixed(1)}, ${q.z.toFixed(1)}`);
+  }
 for (let n = -1; n < 6; n++)
   for (const l of LIFTS) {
     const at = toWorld(l.x, l.door + 1.27),

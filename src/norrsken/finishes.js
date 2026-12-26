@@ -29,6 +29,7 @@ export const KIND = {
   paving: 27,
   green: 28,
   lattice: 29,
+  rock: 30,
 };
 
 export const FINISH = {
@@ -76,8 +77,16 @@ export const FINISH = {
   paving: { kind: 'paving', color: '#b3a89a', rough: 0.85, size: [0.4, 0.4] },
   lawn: { kind: 'green', color: '#58713a', rough: 1 },
   ceramic: { kind: 'plain', color: '#e9e2d3', rough: 0.35 },
-  spatile: { kind: 'paving', color: '#7d7264', rough: 0.42, wet: 0.3, size: [1.2, 0.6] },
+  frost: { kind: 'plain', color: '#eef3f1', rough: 0.5 },
+  haze: { kind: 'plain', color: '#dfe3e2', rough: 1 },
+  pooltile: { kind: 'paving', color: '#c3cfd0', rough: 0.35, size: [1.2, 0.6] },
+  stonefloor: { kind: 'paving', color: '#c9c0b2', rough: 0.55, size: [1.2, 0.6] },
+  spatile: { kind: 'paving', color: '#7d7264', rough: 0.42, wet: 0.16, size: [1.2, 0.6] },
   lattice: { kind: 'lattice', color: '#b9764c', rough: 0.8, size: [0.19, 0.2] },
+  rock: { kind: 'rock', color: '#a39a90', rough: 0.95 },
+  softspray: { kind: 'spray', color: '#f4efe5', rough: 1, size: [0.3, 0] },
+  gymfloor: { kind: 'rubber', color: '#b8a386', rough: 0.92 },
+  gymrubber: { kind: 'rubber', color: '#2b2d2f', rough: 0.9 },
   slate: { kind: 'paving', color: '#6a6e6e', rough: 0.5, wet: 0.12, size: [0.9, 0.45] },
   weave: { kind: 'sisal', color: '#c2b59b', rough: 1, size: [0.016, 0] },
   slabs: { kind: 'paving', color: '#cfc5b4', rough: 0.85, size: [1.6, 1.2] },

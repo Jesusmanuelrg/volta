@@ -1,7 +1,7 @@
-import { Level } from './level.mjs';
+import { CLOSED, cycle, gym } from './gym.mjs';
 import { circle, oblong } from './kit.mjs';
-import { FONT, lobby, word } from './storeys.mjs';
-import { COLUMNS, DEEP, GROUND, TIP, endAt } from '../../src/norrsken/plan.js';
+import { FONT, word } from './storeys.mjs';
+import { COLUMNS, DEEP, GROUND, TIP, endAt, WINDOW, level } from '../../src/norrsken/plan.js';
 const PI = Math.PI,
   OAK = '#c39a6b',
   G = GROUND.studio,
@@ -24,16 +24,132 @@ function round(L, x, z, r, at, wide, out, inner, o = {}) {
   L.solid.wall(b[0], a[0], L.y + 2.25, y1, inner, { ...o.in, lit: false });
   L.solid.wall(a[1], b[1], L.y + 2.25, y1, out, { ...o.out, lit: false });
 }
-/** Rows of small lit openings in a wall of oak lattice, as round the Shala. */
-function lattice(L, x, z, r, at, wide) {
-  const n = Math.round((2 * PI * r) / 0.36),
-    g = wide / r / 2 + 0.05;
+/** The desk of the studio: white with a front of slats, a long lamp of glass tubes over it, a fridge, and the name on a lit pane behind. */
+function reception(L) {
+  const S = L.solid,
+    D = G.desk,
+    [x, z] = [D.x, D.z],
+    [from, to] = [12.25, z + 1.9],
+    ring = [[x + 0.42, from], [x + 0.42, to], ...circle(x + 0.12, to - 0.52, 0.52, 8, PI / 2, PI), ...circle(x + 0.12, from + 0.52, 0.52, 8, PI, PI * 1.5)],
+    grown = k => ring.map(([a, b]) => [a < x ? a - k : a, b > to - 0.5 ? b + k : b < from + 0.5 ? b - k : b]);
+  S.band([...ring, ring[0]].reverse(), 0.06, 1.04, 'white', { color: '#f4f1ea' });
+  S.slab(grown(0.03), 1.08, 'marble', { color: '#f4f1ea' });
+  S.slab(grown(0.03), 1.04, 'marble', { color: '#f4f1ea', up: false });
+  S.band([...grown(0.03), grown(0.03)[0]].reverse(), 1.04, 1.08, 'marble', { color: '#f4f1ea', lit: false });
+  S.box(x - 0.42, 0.08, from + 0.55, x - 0.395, 1.0, z + 0.75, 'slats', { color: '#a87547' });
+  S.box(x - 0.4, 0.015, from + 0.3, x - 0.34, 0.05, to - 0.3, 'glow', { color: '#ffdca8', lit: false });
+  L.fences(ring, 0, 1.1);
+  L.put('monitor', x + 0.12, z - 0.6, -PI / 2, { h: 1.08 });
+  L.put('philo', x, z + 1.35, 1, { h: 1.08, scale: 0.55, free: true });
+  L.put('towels', x + 0.05, z + 0.55, 0, { h: 1.08 });
+  L.marks.studio = [x + 0.95, z];
+  for (let i = 0; i < 7; i++) {
+    const a = from + 0.35 + i * 0.4;
+    S.rod([x, 2.36, a], [x, 2.36, a + 0.36], 0.035, 'glow', { color: '#fff0d6', sides: 10 });
+    S.rod([x, 2.36, a + 0.36], [x, 2.36, a + 0.4], 0.038, 'black', { sides: 10 });
+  }
+  for (const a of [from + 0.7, from + 2.8]) S.rod([x, 2.39, a], [x, L.top, a], 0.008, 'black', { sides: 4 });
+  L.lamps.push({ kind: 'area', x, y: 2.3, z, w: 0.08, d: 3, power: 3, color: [1, 0.92, 0.78] });
+  S.box(x + 2.1, 0, 12.02, x + 2.2, L.top, z + 1.9, 'white', { color: '#ece9e1' });
+  L.fence([x + 2.15, 12.02], [x + 2.15, z + 1.9]);
+  S.box(x + 2.06, 1.45, z - 1.35, x + 2.1, 2.55, z + 1.35, 'glow', { color: '#dfe9e7', lit: false });
+  L.sign(
+    `<text x='50%' y='52' text-anchor='middle' font-size='46' fill='#39423f' ${FONT}><tspan font-weight='300'>inner </tspan><tspan font-weight='600'>Flow</tspan></text><rect x='34' y='60' width='182' height='1.4' fill='#39423f'/><text x='82%' y='88' text-anchor='end' font-size='22' fill='#39423f' ${FONT}>Studio</text>`,
+    x + 2.055,
+    2.0,
+    z,
+    PI / 2,
+    2.5,
+    1,
+    { fine: 260 }
+  );
+  L.lamps.push({ kind: 'area', x: x + 1.7, y: 2.6, z, w: 0.2, d: 2.4, power: 1.6, color: [0.95, 1, 0.97] });
+  L.put('fridge', X + 0.45, 17.6, PI / 2 + PI);
+  L.block(X + 0.45, 17.6, 0.36, 0.36, 0, 2);
+  L.lamps.push({ kind: 'ball', x: X + 1, y: 1.2, z: 17.6, r: 0.1, power: 0.7, reach: 4, color: [0.85, 0.95, 1] });
+}
+/** The round yoga room: a wall of terracotta lattice with light behind it, brown boards, a quiet pale ceiling with three dark grooves. */
+function shala(L, H) {
+  const S = L.solid,
+    at = PI * 0.62,
+    wide = 1.7,
+    g = wide / H.r / 2,
+    line = (k, n = 48) => circle(H.x, H.z, H.r + k, n, at + g, at + PI * 2 - g);
+  round(L, H.x, H.z, H.r, at, wide, 'slats', 'paint', { in: { color: '#f4e6cf' }, out: { color: '#b98450' } });
+  S.band(line(-0.24), 0.35, 2.75, 'lattice', { color: '#b08560' });
+  S.band(line(-0.3), 0, 0.35, 'wood', { color: '#7c4d2b' });
+  S.band(line(-0.3), 2.75, L.top - 0.3, 'paint', { color: '#d9cdb8' });
+  L.fences(line(-0.3, 26), 0, L.top, true);
+  for (const [k, h] of [
+    [-0.12, 0.42],
+    [-0.12, 2.7],
+  ]) {
+    const R = line(k);
+    for (let i = 1; i < R.length; i++) S.rod([R[i - 1][0], h, R[i - 1][1]], [R[i][0], h, R[i][1]], 0.018, 'glow', { color: '#ffd59a', sides: 5 });
+  }
+  const R = line(-0.12, 40);
+  for (const h of [0.6, 1.6, 2.6]) for (let i = 0; i < R.length; i++) L.lamps.push({ kind: 'ball', x: R[i][0], y: h, z: R[i][1], r: 0.05, power: 0.4, reach: 2.5, color: [1, 0.92, 0.78] });
+  S.slab(circle(H.x, H.z, H.r - 0.3, 48), L.top - 0.3, 'paint', { up: false, color: '#e6dfd0' });
+  for (const k of [-2.4, 0, 2.4]) {
+    const half = Math.sqrt((H.r - 0.5) ** 2 - k * k);
+    S.box(H.x + k - 0.05, L.top - 0.306, H.z - half, H.x + k + 0.05, L.top - 0.3, H.z + half, 'black', { lit: false, skip: 'Y' });
+  }
+  for (let i = 0; i < 10; i++) {
+    const a = (i / 10) * PI * 2 + 0.3;
+    L.downlight(H.x + Math.cos(a) * 4.6, H.z + Math.sin(a) * 4.6, 2, 0.08, L.top - 0.32);
+  }
+  for (const a of [0.6, 2.4, 4.2]) S.box(H.x + Math.cos(a) * 6 - 0.16, L.top - 0.72, H.z + Math.sin(a) * 6 - 0.13, H.x + Math.cos(a) * 6 + 0.16, L.top - 0.36, H.z + Math.sin(a) * 6 + 0.13, 'white', { color: '#e6e1d6', lit: false });
+  for (let i = 0; i < 4; i++) {
+    const a = -PI * 0.62 + i * PI * 0.16;
+    L.put('mat', H.x + Math.cos(a) * 4.4, H.z + Math.sin(a) * 4.4, a + PI / 2);
+  }
+  L.put('mat', H.x + 0.3, H.z + 1.6, at);
+  for (let i = 0; i < 4; i++) S.rod([H.x + 5.1, 0.07 + i * 0.13, H.z + 2.4], [H.x + 5.4, 0.07 + i * 0.13, H.z + 2.95], 0.065, 'rubber', { sides: 14, caps: true, color: ['#5d6d66', '#7a5a49', '#3f4d58', '#5d6d66'][i] });
+  L.marks.shala = [H.x, H.z];
+  L.sign(word('The Shala', 56, '#fff0cf'), H.x + Math.cos(at) * (H.r + 0.2) + 1.35, 2.55, H.z + Math.sin(at) * (H.r + 0.2) - 0.1, 0, 1.5, 0.34, { glow: true });
+}
+/** The quiet round room: tall panels of grey felt, a pale carpet, one column, daylight from a great round lamp in a ring. */
+function zendo(L, Z) {
+  const S = L.solid,
+    at = -PI / 2 - 0.3,
+    wide = 1.3,
+    felt = '#b2a797';
+  round(L, Z.x, Z.z, Z.r, at, wide, 'paint', 'paint', { in: { color: '#d8d0c2' }, out: { color: '#d8cdb9' } });
+  const g = wide / Z.r / 2 + 0.04,
+    n = 22,
+    a0 = at + g,
+    da = (PI * 2 - 2 * g) / n;
   for (let i = 0; i < n; i++) {
-    const a = at + g + ((2 * PI - 2 * g) * (i + 0.5)) / n;
-    L.solid.at(x + Math.cos(a) * (r - 0.02), 0, z + Math.sin(a) * (r - 0.02), a - PI / 2, q => {
-      for (let j = 0; j < 9; j++)
-        q.box(-0.1, L.y + 0.5 + j * 0.24 + (i % 2) * 0.12, -0.012, 0.1, L.y + 0.545 + j * 0.24 + (i % 2) * 0.12, 0.004, 'glow', { color: '#ffb766', lit: false });
-    });
+    const P = circle(Z.x, Z.z, Z.r - 0.07, 3, a0 + i * da + 0.006, a0 + (i + 1) * da - 0.006),
+      Q = circle(Z.x, Z.z, Z.r, 3, a0 + i * da + 0.006, a0 + (i + 1) * da - 0.006);
+    S.band(P, 0.16, 2.72, 'fabric', { color: felt });
+    for (let k = 1; k < P.length; k++) S.quad([P[k - 1][0], 2.72, P[k - 1][1]], [P[k][0], 2.72, P[k][1]], [Q[k][0], 2.72, Q[k][1]], [Q[k - 1][0], 2.72, Q[k - 1][1]], 'fabric', { color: felt, lit: false });
+  }
+  const top = L.top - 0.24,
+    c = [Z.x - 0.4, Z.z - 0.4],
+    ring = circle(c[0], c[1], 1.5, 44);
+  S.slab(circle(Z.x, Z.z, Z.r, 48), top, 'paint', { up: false, color: '#ded7ca', holes: [ring] });
+  S.band([...ring, ring[0]], top, L.top, 'white', { color: '#f2eee6' });
+  S.disc(c[0], L.top - 0.03, c[1], 1.42, 0.05, 'glow', { color: '#fff8ea', sides: 48 });
+  L.lamps.push({ kind: 'area', x: c[0], y: L.top - 0.1, z: c[1], w: 2, d: 2, power: 7.5, color: [1, 0.97, 0.9] });
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * PI * 2 + 0.4;
+    S.disc(Z.x + Math.cos(a) * 2, 0.13, Z.z + Math.sin(a) * 2, 0.28, 0.12, 'fabric', { color: i % 2 ? '#8a7a64' : '#8d5a48' });
+    L.seats.push({ x: Z.x + Math.cos(a) * 2, z: Z.z + Math.sin(a) * 2, y: 0.14, yaw: a - PI / 2, name: 'cushion' });
+  }
+  L.sign(word('Zendō', 56, '#fff0cf'), Z.x + 0.4, 2.55, Z.z - Z.r - 0.22, PI, 1.1, 0.34, { glow: true });
+}
+
+/** The outer edge of every floor of the house, from the ceiling below it to the boards above. One sees it from outside only, but it keeps the sun from shining in between two storeys. */
+function edges(L) {
+  for (let id = 0; id < 4; id++) {
+    const [y0, y1] = [level(id).y + level(id).high - 0.02, level(id + 1).y + 0.02];
+    for (const [a, b] of [
+      [[TIP, -0.01], [WINDOW.span[2], -0.01]],
+      [[WINDOW.span[2], DEEP + 0.01], [endAt(DEEP), DEEP + 0.01]],
+      [[endAt(DEEP) + 0.01, DEEP], [TIP + 0.01, 0]],
+    ])
+      L.solid.wall(a, b, y0, y1, 'white', { lit: false });
   }
 }
 
@@ -56,11 +172,9 @@ export function studio(L) {
     color: '#8f6a48',
     holes: [hole, circle(H.x, H.z, H.r, 48), circle(Z.x, Z.z, Z.r, 40), oblong(Y.x0, 0.02, Y.x1, Y.z1), oblong(C.x0, 0.02, C.x1, C.z1)],
   });
-  S.slab(oblong(Y.x0, 0.02, Y.x1, Y.z1), 0, 'carpet', { color: '#cdbb9c' });
-  S.slab(circle(H.x, H.z, H.r, 48), 0, 'oakfloor', { color: '#a9753f' });
-  S.slab(circle(Z.x, Z.z, Z.r, 40), 0, 'carpet', { color: '#c3ae90' });
-  S.slab(oblong(C.x0, 0.02, C.x1, C.z1), 0, 'rubber');
-  S.slab(out, L.top, 'ceiling', { up: false, color: '#d8d0c2' });
+  S.slab(circle(H.x, H.z, H.r, 48), 0, 'oakfloor', { color: '#74502f' });
+  S.slab(circle(Z.x, Z.z, Z.r, 40), 0, 'carpet', { color: '#c4b298' });
+  S.slab(out, L.top, 'ceiling', { up: false, color: '#f1ede4' });
   for (const [a, b, c, d] of [
     [X, 0, stairs.x0, DEEP],
     [stairs.x0, 0, stairs.x1, stairs.z0],
@@ -68,11 +182,11 @@ export function studio(L) {
     [stairs.x0, stairs.z1, stairs.x1, DEEP],
   ])
     L.tread(a, b, c, d, 0, 'wood', 3.5);
-  L.facade([X, 0], [FAR, 0], { shut: i => i % 7 === 6, sill: 0.9 });
+  L.facade([X, 0], [FAR, 0], { shut: i => i % 7 === 6 || CLOSED.includes(i), sill: 0.9 });
   L.facade([FAR, DEEP], [X, DEEP], { shut: i => i % 3 !== 1 });
   L.wall([FAR, 0], [FAR, DEEP], { finish: 'paint' });
   for (const c of COLUMNS)
-    if (c.x > X && c.x < FAR && Math.hypot(c.x - Z.x, c.z - Z.z) > 1) {
+    if (c.x > X && c.x < FAR && !(Math.hypot(c.x - Z.x, c.z - Z.z) > Z.r - 0.5 && Math.hypot(c.x - Z.x, c.z - Z.z) < Z.r + 0.4)) {
       S.at(c.x, 0, c.z, 0, q =>
         q.lathe(
           [
@@ -90,138 +204,22 @@ export function studio(L) {
   L.wall([X, 0], [X, 10.9], { finish: 'paint' });
   L.wall([X, 16.3], [X, DEEP], { finish: 'paint' });
   L.sign(logo('STUDIO', '#fff0cf'), X - 0.06, 2.75, 13.6, PI / 2, 1.9, 0.62, { glow: true, fine: 240 });
-  S.box(D.x - 0.4, 0, D.z - 1.7, D.x + 0.4, 1.04, D.z + 1.7, 'marble', { color: '#f3efe6' });
-  S.box(D.x - 0.43, 0.05, D.z - 1.2, D.x - 0.4, 0.98, D.z + 1.2, 'slats', { color: '#b98f62' });
-  S.box(D.x - 0.46, 0.02, D.z - 1.7, D.x - 0.4, 0.06, D.z + 1.7, 'glow', { color: '#ffd9a0', lit: false });
-  L.block(D.x, D.z, 0.42, 1.7, 0, 1.05);
-  L.put('monitor', D.x + 0.1, D.z - 0.6, -PI / 2, { h: 1.04 });
-  L.put('philo', D.x, D.z + 1.3, 1, { h: 1.04, scale: 0.6, free: true });
-  L.marks.studio = [D.x + 0.95, D.z];
-  for (let i = 0; i < 28; i++) {
-    const a = (i / 28) * PI * 2,
-      b = ((i + 1) / 28) * PI * 2;
-    S.rod([D.x + Math.cos(a) * 0.55, 2.35, D.z + Math.sin(a) * 1.35], [D.x + Math.cos(b) * 0.55, 2.35, D.z + Math.sin(b) * 1.35], 0.028, 'glow', {
-      color: '#ffe9c8',
-      sides: 6,
-    });
-  }
-  L.lamps.push({ kind: 'area', x: D.x, y: 2.3, z: D.z, w: 0.9, d: 2.4, power: 3, color: [1, 0.88, 0.7] });
-  S.box(D.x + 2.1, 0, D.z - 1.9, D.x + 2.2, L.top, D.z + 1.9, 'white', { color: '#e9ece8' });
-  L.fence([D.x + 2.15, D.z - 1.9], [D.x + 2.15, D.z + 1.9]);
-  L.sign(logo('STUDIO', '#3c4a47'), D.x + 2.09, 2.05, D.z, PI / 2, 2.3, 0.8, { fine: 240 });
-  S.box(X + 0.2, 0, 17.2, X + 0.9, 2.05, 18, 'gloss', { color: '#dfe5e6' });
-  S.quad([X + 0.91, 0.2, 17.95], [X + 0.91, 0.2, 17.25], [X + 0.91, 1.9, 17.25], [X + 0.91, 1.9, 17.95], 'glow', { color: '#a9d2dc', lit: false });
-  L.block(X + 0.55, 17.6, 0.36, 0.42, 0, 2);
+  reception(L);
   L.put('curvesofa', 41.6, 24.8, 0, { scale: 0.9 });
   L.block(41.6, 25, 1.5, 0.5, 0, 0.8);
   L.put('lowround', 41.6, 23.4);
   L.put('ficus', 39.2, 25.9);
   L.put('dracaena', 45.4, 25.8);
   L.put('ficus', 45.9, 18.3);
-  L.put('towels', D.x + 0.1, D.z + 0.7, 0, { h: 1.04 });
 
-  L.wall([Y.x0, Y.z1 - 0.1], [Y.x1, Y.z1 - 0.1], { finish: 'paint', back: 'slats', holes: [{ from: 5.4, to: 7.4, y1: 2.5, trim: 'wood', trimcolor: OAK }] });
-  L.wall([Y.x1, Y.z1 - 0.1], [Y.x1, 0.1], { finish: 'slats', back: 'paint' });
-  for (const x of [40.2, 43.4]) {
-    S.box(x - 1.25, 0, 8.3, x + 1.25, 0.03, 11.6, 'wood', { color: '#cf9a58' });
-    for (const s of [-1, 1]) S.box(x + s * 1.6 - 0.35, 0, 8.3, x + s * 1.6 + 0.35, 0.035, 11.6, 'rubber');
-    L.put('rack', x, 10.7, 0);
-    L.put('bench', x, 9.4, 0);
-  }
-  L.put('cable', 51.2, 11.3, 0);
-  for (let i = 0; i < 3; i++) L.put('dumbbells', 41 + i * 2.5, 0.75, PI);
-  for (let i = 0; i < 3; i++) L.put('bench', 41 + i * 2.5, 2.4, (i - 1) * 0.2);
-  for (let i = 0; i < 5; i++) L.put('treadmill', 48.8 + i * 1.12, 1.5, 0);
-  for (let i = 0; i < 6; i++) L.put('kettlebell', 53.9, 5.2 + i * 0.4, 0);
-  for (let i = 0; i < 4; i++) L.put('gymball', 53.9, 8.2 + i * 0.45, 0);
-  for (let i = 0; i < 4; i++) L.put('mat', 46.6 + i * 1.3, 6.3, 0);
-  L.put('bench', 45.6, 4.3, PI / 2);
-  L.put('spinbike', 47.2, 9.6, 0.3);
-  L.put('spinbike', 48.4, 9.6, 0.3);
-  L.marks.treadmill = [49.92, 1.55];
-  L.marks.bench = [43.5, 2.4];
-  S.quad([Y.x1 - 0.07, 0.25, 3], [Y.x1 - 0.07, 0.25, 11], [Y.x1 - 0.07, 2.4, 11], [Y.x1 - 0.07, 2.4, 3], 'gloss', { color: '#8d979a', lit: false });
-  for (const z of [2.2, 5.4, 8.6]) L.rail([Y.x0 + 0.6, z], [Y.x1 - 0.6, z], 1.7, 1.15);
+  gym(L, Y);
+  edges(L);
 
-  round(L, H.x, H.z, H.r, PI * 0.62, 1.7, 'slats', 'slats', { in: { color: '#a9713c' }, out: { color: '#b98450' } });
-  lattice(L, H.x, H.z, H.r, PI * 0.62, 1.7);
-  S.slab(circle(H.x, H.z, H.r - 0.5, 48), L.top - 0.3, 'paint', { up: false, color: '#c5a57e' });
-  S.band(circle(H.x, H.z, H.r - 0.5, 48).concat([[H.x + H.r - 0.5, H.z]]), L.top - 0.3, L.top, 'glow', { color: '#ffbe74', lit: false });
-  for (let i = 0; i < 22; i++) {
-    const a = (i / 22) * PI * 2;
-    L.lamps.push({
-      kind: 'area',
-      x: H.x + Math.cos(a) * (H.r - 0.24),
-      y: L.top - 0.18,
-      z: H.z + Math.sin(a) * (H.r - 0.24),
-      w: 0.3,
-      d: 0.3,
-      power: 1.5,
-      color: [1, 0.68, 0.36],
-    });
-  }
-  for (let i = 0; i < 9; i++) {
-    const a = -PI * 0.9 + i * PI * 0.225;
-    L.put('mat', H.x + Math.cos(a) * 4.4, H.z + Math.sin(a) * 4.4, a + PI / 2);
-  }
-  L.put('mat', H.x + 0.3, H.z + 1.6, PI * 0.62);
-  L.marks.shala = [H.x, H.z];
-  L.sign(word('The Shala', 56, '#fff0cf'), H.x + Math.cos(PI * 0.62) * (H.r + 0.2) + 1.35, 2.55, H.z + Math.sin(PI * 0.62) * (H.r + 0.2) - 0.1, 0, 1.5, 0.34, {
-    glow: true,
-  });
+  shala(L, H);
 
-  L.wall([C.x0, C.z1], [C.x0, 0.1], { finish: 'spray', color: '#e8ecf2', back: 'paint', backcolor: '#e9e4da' });
-  L.wall([C.x1, C.z1], [C.x0, C.z1], {
-    finish: 'spray',
-    color: '#e8ecf2',
-    back: 'slats',
-    backcolor: '#b98f62',
-    holes: [{ from: 1.2, to: 2.4, trim: 'wood', trimcolor: OAK }],
-  });
-  L.wall([C.x1, 0.1], [C.x1, C.z1], { finish: 'spray', color: '#e8ecf2' });
-  S.wall([C.x0 + 0.06, 0.12], [C.x1 - 0.06, 0.12], 0, L.top, 'spray', { color: '#e8ecf2' });
-  S.disc(C.x1 - 1.6, 0.2, 4.6, 1.3, 0.2, 'black', { sides: 36 });
-  L.pillar(C.x1 - 1.6, 4.6, 1.3, 0, 0.2);
-  L.put('spinbike', C.x1 - 1.6, 4.6, -PI / 2, { h: 0.2 });
-  for (let r = 0; r < 4; r++)
-    for (let i = 0; i < 6; i++) {
-      const a = (i - 2.5) * (0.36 - r * 0.035),
-        d = 3 + r * 1.55,
-        x = C.x1 - 1.6 - Math.cos(a) * d,
-        z = 4.6 + Math.sin(a) * d;
-      if (z > 0.9 && z < C.z1 - 0.7 && x > C.x0 + 0.7) L.put('spinbike', x, z, PI / 2 - a);
-    }
-  for (let i = 0; i < 9; i++)
-    for (const z of [0.5, C.z1 - 0.4]) {
-      const x = C.x0 + 0.8 + i * 1.25;
-      S.disc(x, L.top - 0.02, z, 0.06, 0.03, 'glow', { color: '#6f9bff' });
-      L.lamps.push({ kind: 'spot', x, y: L.top - 0.08, z, r: 0.05, power: 2.1, color: [0.16, 0.34, 1] });
-    }
-  for (let i = 0; i < 4; i++)
-    for (let j = 0; j < 2; j++) L.lamps.push({ kind: 'area', x: C.x0 + 2 + i * 2.6, y: L.top - 0.1, z: 3 + j * 3.4, w: 0.6, d: 0.6, power: 1.4, color: [0.12, 0.26, 1] });
-  L.sign(word('Flow Cycle', 56, '#fff0cf'), C.x1 - 3.7, 2.55, C.z1 + 0.09, 0, 1.6, 0.34, { glow: true });
-  L.marks.cycle = [C.x1 - 1.6 - 3, 4.6];
+  cycle(L, C);
 
-  round(L, Z.x, Z.z, Z.r, -PI / 2 - 0.3, 1.3, 'paint', 'fabric', { in: { color: '#b9a992' }, out: { color: '#d8cdb9' } });
-  for (let i = 0; i < 26; i++) {
-    const a = (i / 26) * PI * 2;
-    if (Math.abs(((a + PI / 2 + 0.3 + PI) % (2 * PI)) - PI) > 0.25)
-      S.rod(
-        [Z.x + Math.cos(a) * (Z.r - 0.01), 0.1, Z.z + Math.sin(a) * (Z.r - 0.01)],
-        [Z.x + Math.cos(a) * (Z.r - 0.01), 2.6, Z.z + Math.sin(a) * (Z.r - 0.01)],
-        0.012,
-        'fabric',
-        { color: '#8f806b', sides: 5 }
-      );
-  }
-  S.disc(Z.x - 0.3, L.top - 0.02, Z.z - 0.3, 1.15, 0.06, 'glow', { color: '#fff3dc', sides: 44 });
-  L.lamps.push({ kind: 'area', x: Z.x - 0.3, y: L.top - 0.12, z: Z.z - 0.3, w: 1.8, d: 1.8, power: 5.5, color: [1, 0.9, 0.74] });
-  for (let i = 0; i < 6; i++) {
-    const a = (i / 6) * PI * 2 + 0.4;
-    S.disc(Z.x + Math.cos(a) * 2, 0.13, Z.z + Math.sin(a) * 2, 0.28, 0.12, 'fabric', { color: i % 2 ? '#8a7a64' : '#a4563c' });
-    L.seats.push({ x: Z.x + Math.cos(a) * 2, z: Z.z + Math.sin(a) * 2, y: 0.14, yaw: a - PI / 2, name: 'cushion' });
-  }
-  L.sign(word('Zendō', 56, '#fff0cf'), Z.x + 0.4, 2.55, Z.z - Z.r - 0.22, PI, 1.1, 0.34, { glow: true });
+  zendo(L, Z);
 
   const n = 24,
     y1 = -4.3,

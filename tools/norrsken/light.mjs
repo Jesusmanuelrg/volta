@@ -8,10 +8,10 @@ const sky = y => (y > 0 ? [1.18 - 0.5 * y, 1.2 - 0.3 * y, 1.2 + 0.02 * y] : [0.4
 
 /**
  * tris: { pos (9 numbers a triangle), color (3 linear a triangle), at (6: place in the light map of its corners, in dots, below 0 for none), sheet: which light map }
- * dots: { pos, nor } three numbers each, sheets: [{ first, w, h, index }] index: number of the dot at each place or -1. probes: { pos }. lamps as Bag.lamp makes them. rays: how many a dot sends out, passes: how often the light is thrown on.
+ * dots: { pos, nor } three numbers each, sheets: [{ first, w, h, index }] index: number of the dot at each place or -1. probes: { pos }. lamps as Bag.lamp makes them. rays: how many a dot sends out, passes: how often the light is thrown on. kept: { day, lamp } three numbers a dot and { pday, plamp } eighteen a point from an earlier bake, and { fixed, still } which dots and which points in the air stay as they were; only the others are worked out.
  * Gives { day, lamp } three numbers a dot and { pday, plamp, blind } six directions a probe.
  */
-export async function shine({ tris, dots, sheets, probes, lamps, grids, rays = 64, passes = 3, say = () => {} }) {
+export async function shine({ tris, dots, sheets, probes, lamps, grids, rays = 64, passes = 3, kept = null, say = () => {} }) {
   const n = dots.pos.length / 3,
     m = probes.pos.length / 3,
     S = {
@@ -30,6 +30,7 @@ export async function shine({ tris, dots, sheets, probes, lamps, grids, rays = 6
       direct: shared(Float32Array, n * 3),
       pdirect: shared(Float32Array, m * 18),
       next: shared(Int32Array, 1),
+      fixed: shared(Uint8Array, n + m),
     };
   S.pos.set(tris.pos);
   S.color.set(tris.color);
@@ -38,6 +39,16 @@ export async function shine({ tris, dots, sheets, probes, lamps, grids, rays = 6
   S.dpos.set(dots.pos);
   S.dnor.set(dots.nor);
   S.ppos.set(probes.pos);
+  if (kept) {
+    S.fixed.set(kept.fixed);
+    S.fixed.set(kept.still, n);
+    for (const k of [0, 1]) {
+      S.day[k].set(kept.day);
+      S.lamp[k].set(kept.lamp);
+      S.pday[k].set(kept.pday);
+      S.plamp[k].set(kept.plamp);
+    }
+  }
   const maps = sheets.map(q => {
     const a = shared(Int32Array, q.index.length);
     a.set(q.index);
@@ -218,6 +229,7 @@ if (!isMainThread) {
       const from = Atomics.add(S.next, 0, RUN);
       if (from >= n + m) break;
       for (let i = from; i < Math.min(from + RUN, n + m); i++) {
+        if (S.fixed[i]) continue;
         seed = Math.imul(i + 1, 0x9e3779b1) ^ (pass * 7919);
         if (i < n) {
           const o = i * 3,
