@@ -6,6 +6,9 @@ import { Rooms } from './rooms.js'; import { RATE, FLAGS } from './wire.js'; imp
 const address = patch => { const u = new URL(`./room/${patch}`, document.baseURI); u.protocol = u.protocol === 'https:' ? 'wss:' : 'ws:'; u.search = u.hash = ''; return u.href; };
 
 export class Together {
+  drawers = new Map();
+  figures = [];
+
   /** G: window.LDN of src/main.js; below(): what of the metro there is */
   constructor(G) {
     this.G = G; this.deed = ''; this.count = 0; this.away = null; this.rang = undefined;
@@ -32,14 +35,36 @@ export class Together {
     if (foot?.active) return { ...base, x, y: foot.y, z, yaw: foot.yaw, v: foot.v, crank: foot.far * Math.PI * 2, way: 'foot', flags: (foot.air ? FLAGS.air : 0) | (foot.act?.name === 'sit' ? FLAGS.sit : 0) | (foot.v > 4 ? FLAGS.run : 0) };
     return { ...base, x, y: bike.y, z, yaw: bike.yaw, v: bike.v, lean: bike.lean, steer: bike.steer, pitch: bike.root.rotation.x, crank: bike.crank, way: 'bike', flags: (bike.air > 0 ? FLAGS.air : 0) | (bike.effort > .3 ? FLAGS.pedal : 0) | (bike.root.rotation.x > .15 ? FLAGS.wheel : 0) | (bike.walk ? FLAGS.push : 0) };
   }
+  /** Draws the smoothed group for one way each frame, including an empty group when it leaves. */
+  register(way, draw) {
+    this.drawers.get(way)?.draw([], 0, this.G.traffic.riders);
+    const group = { draw, items: [] };
+    this.drawers.set(way, group);
+    return () => {
+      if (this.drawers.get(way) !== group) return;
+      this.drawers.delete(way);
+      draw([], 0, this.G.traffic.riders);
+    };
+  }
   step(dt) {
     if (!this.rooms.people.size && !this.list?.length) return;
-    const all = this.see(this.list ??= []);
-    if (this.riders) this.riders.step(all, dt, this.away || this.G.below?.on);
-    else if (all.length && !this.loading && !(this.retry > performance.now())) {
+    const all = this.see(this.list ??= []), street = this.G.traffic.riders;
+    street.length = 1;
+    this.figures.length = 0;
+    for (const group of this.drawers.values()) group.items.length = 0;
+    if (!this.away && !this.G.below?.on) for (const sample of all) {
+      const group = this.drawers.get(sample.way);
+      if (group) group.items.push(sample);
+      else if (sample.way === 'bike' || sample.way === 'foot' || sample.way === 'wing') this.figures.push(sample);
+    }
+    if (this.riders) {
+      this.riders.step(this.figures, dt);
+      street.push(...this.riders.street);
+    } else if (this.figures.length && !this.loading && !(this.retry > performance.now())) {
       this.loading = import('./riders.js').then(m => m.Riders.load(this.G)).then(r => this.riders = r)
         .catch(() => this.retry = performance.now() + 15000).finally(() => this.loading = null);
     }
+    for (const group of this.drawers.values()) group.draw(group.items, dt, street);
   }
   /** Everybody else to be seen now: see() of rooms.js. */
   see(out) { return this.rooms.see(out); }

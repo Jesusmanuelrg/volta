@@ -85,7 +85,6 @@ export class Riders {
     this.visible = [];
     this.street = [];
     this.map = G.gps.riders = [];
-    G.traffic.riders = G.traffic.people.riders = this.street;
   }
   async load(r) {
     this.loading = true;
@@ -102,12 +101,11 @@ export class Riders {
       close?.dispose(); r.retry = r.time + 15;
     } finally { this.loading = false; }
   }
-  step(all, dt, hidden) {
+  step(all, dt) {
     const { camera } = this.G, list = this.visible;
     const old = this.map.length;
     list.length = this.street.length = this.map.length = 0;
     for (const sample of all) {
-      if (hidden || sample.way === 'inside' || sample.way === 'below') continue;
       let r = this.tracks.get(sample);
       if (!r) { r = { arrival: 0 }; this.tracks.set(sample, r); }
       Object.assign(r, sample);

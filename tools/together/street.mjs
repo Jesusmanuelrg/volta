@@ -32,7 +32,7 @@ try {
     const person = PEOPLE[(i + 5) % PEOPLE.length], look = packLook({ ...person, person: person.id, top: [person.top[0], (i + 3) % 8] });
     const loc = { x: x + row * dx - col * dz, z: z + row * dz + col * dx };
     const r = new Robot({ host: room.host, ...loc, hello: { v: VERSION, key: crypto.randomUUID(), name: names[i], look } });
-    r.start = { ...loc, y, yaw, v: 0, crank: i * .77 };
+    r.start = { ...loc, y, yaw, v: 0, crank: i * .77, way: i ? 'bike' : 'car' };
     robots.push(r);
     await r.seated;
   };
@@ -56,11 +56,15 @@ try {
     writeFileSync(output + '/' + name + '.jpg', Buffer.from(image.split(',')[1], 'base64'));
   };
   await join(0);
+  await p.waitForFunction(() => LDN.together.list?.[0]?.way === 'car');
+  assert.ok(await p.evaluate(() => !LDN.together.loading && !LDN.together.riders && LDN.traffic.riders.length === 1));
+  robots[0].start.way = 'bike';
   await p.waitForFunction(() => LDN.together.riders?.active.size === 1);
   await p.waitForTimeout(500);
   await shot('two');
   await Promise.all(names.slice(1).map((_, i) => join(i + 1)));
   await p.waitForFunction(() => LDN.together.riders.visible.length === 29 && LDN.together.riders.active.size === 4);
+  await p.waitForFunction(() => LDN.traffic.riders.length === 30 && LDN.traffic.riders[0] === LDN.traffic.bike);
   const first = robots[0].bytes, t = performance.now();
   await p.waitForTimeout(3000);
   console.log('KB/s received by a rider', (robots[0].bytes - first) / (performance.now() - t));
@@ -87,7 +91,7 @@ try {
     const samples = [false, true, true, false].map(sample);
     for (const o of objects) o.visible = true;
     const t = performance.now();
-    for (let i = 0; i < 60; i++) A.step(together.list, 1 / 60, false);
+    for (let i = 0; i < 60; i++) A.step(together.figures, 1 / 60);
     return { samples, update: (performance.now() - t) / 60, far: A.far.mesh.geometry.drawRange.count / 3, gl: gl.getError() };
   });
   console.log(results);
@@ -97,7 +101,7 @@ try {
   await Promise.all(robots.map(r => r.leave()));
   await p.waitForFunction(() => {
     const a = LDN.together.riders;
-    return !a.active.size && !a.visible.length && !a.map.length && !a.street.length && !a.far.mesh.visible && !a.names.mesh.visible && a.fleet.meshes.every(m => !m.visible);
+    return LDN.traffic.riders.length === 1 && !a.active.size && !a.visible.length && !a.map.length && !a.street.length && !a.far.mesh.visible && !a.names.mesh.visible && a.fleet.meshes.every(m => !m.visible);
   });
   assert.deepEqual(browser.errors, []);
 } finally {

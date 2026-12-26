@@ -15,8 +15,10 @@ export function advance(r, dt) {
   if (r.air === dt) r.off = Math.cos(r.crank) < 0 ? 'L' : 'R';
   for (const k of deeds) r[k] = r.time;
   r.roll = r.distance / .335;
-  r.forwardX = Math.sin(r.yaw);
-  r.forwardZ = -Math.cos(r.yaw);
+  r.fx = Math.sin(r.yaw);
+  r.fz = -Math.cos(r.yaw);
+  r.hl = way === 'bike' ? .92 : .32;
+  r.hw = .35;
   r.ground = (way === 'bike' || way === 'foot') && r.y > -.6 && r.y < 1.8 && r.alpha > .25;
 }
 
