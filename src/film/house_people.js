@@ -23,7 +23,9 @@ const RAD = Math.PI / 180,
   UP = V(0, 1, 0);
 
 for (const k of ['coffee', 'sip', 'phone', 'call', 'folded', 'pocket', 'hip', 'strap', 'tray', 'table', 'lap']) ARMS[k] ??= { ...HOLD[k], g: GRIP[k] ?? GRIP.coffee };
-ARMS.mug = ARMS.coffee;
+ARMS.mug = { ...ARMS.coffee, g: [0.13, 0.46] };
+/** Where a mug sits in the hand of somebody of the fine grade: its rim over the thumb, its handle away from the palm. m: 1 for the right hand, -1 for the left. */
+const CUPPED = m => ({ by: [-0.014 * m, 0.03, -0.01], turn: [0, (-Math.PI / 2) * m, 0] });
 
 /** The middle of a card between her thumb and the bent forefinger of the grip `card`, in the hand's own centimetres. */
 export const PINCHED = [13.5, 3.47, -3.95];
@@ -38,17 +40,25 @@ export const GRIPS = {
   mug: { thumb: [0.35, 0.3, 0.2, 0], index: [0.75, 0.85, 0.5, 0], middle: [0.8, 0.9, 0.55, 0], ring: [0.85, 0.95, 0.55, 0], little: [0.9, 1, 0.55, 0] },
 };
 
-/** Where somebody is at any second, from `at` and `yaw` or along `way`: { pts: [[x, z], ...], speed: a number or [[t, metres a second], ...], start: metres along it at second 0, from: the second they set off }, or a function of the second that gives [x, z]. y: the floor, a number or a function of the second. */
+/** Where somebody is at any second, from `at` and `yaw` or along `way`: { pts: [[x, z], ...], speed: a number or [[t, metres a second], ...], start: metres along it at second 0, from: the second they set off }, or a function of the second that gives [x, z]; with `yaw` as well, that is where they look while they stand. y: the floor, a number or a function of the second. */
 export function standing(q, floor) {
   const y = typeof q.y === 'function' ? q.y : () => q.y ?? floor;
   if (!q.way) return t => ({ x: q.at[0], y: y(t), z: q.at[1], yaw: (q.yaw || 0) * RAD, v: 0, s: 0 });
+  /** Whoever hardly moves goes on facing `yaw`, if the shot gives one: a drift of a centimetre must not turn them round. */
+  const facing = (yaw, v) => {
+    if (q.yaw === undefined) return yaw;
+    const own = q.yaw * RAD,
+      off = Math.atan2(Math.sin(yaw - own), Math.cos(yaw - own));
+    return own + off * smooth((v - 0.25) / 0.5);
+  };
   if (typeof q.way === 'function') {
     const h = 0.05;
     return t => {
       const [x, z] = q.way(t),
         [a, b] = q.way(t - h),
-        [c, d] = q.way(t + h);
-      return { x, y: y(t), z, yaw: Math.atan2(c - a, b - d), v: Math.hypot(c - a, d - b) / 2 / h, s: 0 };
+        [c, d] = q.way(t + h),
+        v = Math.hypot(c - a, d - b) / 2 / h;
+      return { x, y: y(t), z, yaw: facing(Math.atan2(c - a, b - d), v), v, s: 0 };
     };
   }
   const R = new Ride(q.way.pts, q.way.speed, null, { flat: 0.45, ...q.way }),
@@ -56,8 +66,9 @@ export function standing(q, floor) {
   return t => {
     const u = t - from,
       s = u >= 0 ? R.dist(u) : R.dist(0) + R.v(0) * u,
-      p = R.on(s);
-    return { x: p.x, y: y(t), z: p.z, yaw: p.yaw, v: Math.max(0, R.v(Math.max(0, u))), s };
+      p = R.on(s),
+      v = Math.max(0, R.v(Math.max(0, u)));
+    return { x: p.x, y: y(t), z: p.z, yaw: facing(p.yaw, v), v, s };
   };
 }
 
@@ -112,8 +123,9 @@ export class Fine {
     }
     this.undress = q.outfit?.(this.one.face);
     this.root = this.one.face;
-    this.held = list(q.holds).map(h => {
-      const mesh = thing(h.thing, h);
+    this.held = list(q.holds).map(o => {
+      const h = o.thing === 'mug' ? { ...CUPPED(o.side === 'L' ? -1 : 1), ...o } : o,
+        mesh = thing(h.thing, h);
       mesh.matrixAutoUpdate = false;
       this.root.add(mesh);
       return { h, mesh };
@@ -233,7 +245,12 @@ export class Lead {
         off = a.point ? H.pt(...(a.point === 'card' ? PINCHED : a.point)).sub(H.pt(0, 0, 0)).applyQuaternion(lies) : V(),
         to = { p: own(V(...a.at(t))).sub(off), q: lies, pole: a.pole ? way(a.pole(t)) : V(m * 0.6, -0.8, 0.5).applyQuaternion(P.chest), grip: GRIPS[a.grip] ?? a.grip ?? RELAX, lift: 0 };
       if (k >= 1) P['hand' + s] = to;
-      else P['hand' + s] = { ...to, p: rest.p.clone().lerp(to.p, k), q: k > 0.35 ? to.q : null, pole: rest.pole.clone().lerp(to.pole, k), grip: mixGrip(rest.grip || RELAX, to.grip, k) };
+      else {
+        const joint = V(m * 0.17, 0.46, 0).applyQuaternion(P.chest).add(P.hip),
+          arm = to.p.clone().sub(joint);
+        to.p.copy(joint).add(arm.clampLength(0, 0.98 * (H.la + H.lf)));
+      }
+      if (k < 1) P['hand' + s] = { ...to, p: rest.p.clone().lerp(to.p, k), q: k > 0.35 ? to.q : null, pole: rest.pole.clone().lerp(to.pole, k), grip: mixGrip(rest.grip || RELAX, to.grip, k) };
     }
     h.wind(t, (q.wind ?? 0.15) * 11);
     solve(h.body, P);

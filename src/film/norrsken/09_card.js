@@ -6,18 +6,19 @@ const { beats } = row('card'),
   BEEP = at('beep'),
   LANE = 2,
   READER = [23.93, 1.009, 14.94],
-  MIDDLE = 14.33;
+  MIDDLE = 14.42;
 /** Rosie: a last half step to the gate, the card on the reader, and through as soon as the wings give way. */
 const rosie = through([
   [-0.6, [22.95, MIDDLE]],
   [0, [23.3, MIDDLE]],
-  [0.5, [23.42, MIDDLE]],
-  [at('open') + 0.02, [23.46, MIDDLE]],
-  [at('open') + 0.45, [24.0, MIDDLE - 0.02]],
-  [2.4, [25.2, MIDDLE - 0.15]],
+  [0.4, [23.4, MIDDLE]],
+  [0.9, [23.46, MIDDLE]],
+  [at('open') + 0.02, [23.51, MIDDLE]],
+  [at('open') + 0.45, [24.0, MIDDLE - 0.05]],
+  [2.4, [25.2, MIDDLE - 0.2]],
 ]);
 export default {
-  id: 'card', file: '09_card', beats, set: 'house', grain: 0.6, look: LOOK,
+  id: 'card', file: '09_card', beats, set: 'house', grain: 0.6, look: LOOK, ev: 0.28,
   cam: { hand: 0.35, f: 2.8, fine: 2, close: 0.04, keys: [
     { t: 0, p: [23.3, 1.4, 15.7], look: [23.86, 1.06, 14.88], mm: 44, focus: 1.0 },
     { t: BEEP, p: [23.34, 1.36, 15.62], look: [23.95, 1.03, 14.84], mm: 46, focus: 0.97 },
@@ -30,7 +31,7 @@ export default {
     steel: [BEEP, 23.75, 1.3, 14.95], mirror: [23.7, 1.3, 14.6],
     doors: { gates: [[LANE, BEEP, at('open')]], lifts: [[0, 1, 1.9]] },
     players: [{
-      who: 'rosie', way: rosie, look: [[0, READER, 0.25], [BEEP + 0.05, [29.5, 1.5, 11.4], 0.3]], pose: { smile: 0.35 },
+      who: 'rosie', way: rosie, yaw: 90, look: [[0, READER, 0.25], [BEEP + 0.05, [29.5, 1.5, 11.4], 0.3]], pose: { smile: 0.35 },
       holds: { thing: 'card', pinched: 1 },
       hands: { R: {
         point: 'card', grip: 'card',

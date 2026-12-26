@@ -12,14 +12,14 @@ const { beats } = row('door'),
   gone = door.when(424, OURS);
 /** Rosie: in from beside the lens, a hand on the wing, round with it, and off to the right towards the gates. */
 const rosie = through([
-  [-0.3, [19.55, 31.1]],
-  [0, [19.12, 30.1]],
+  [-0.3, [19.95, 31.15]],
+  [0, [19.42, 30.2]],
   [PUSH, [18.42, 28.62]],
   [PUSH + 0.24, her(PUSH + 0.24)],
   [(PUSH + out) / 2 + 0.1, her((PUSH + out) / 2 + 0.1)],
   [out, her(out)],
-  [out + 0.3, [18.5, 25.72]],
-  [out + 0.6, [19.2, 25.05]],
+  [out + 0.3, [18.42, 25.86]],
+  [out + 0.6, [19.08, 25.18]],
 ]);
 const lens = through([
     [0, [17.66, 31.8]],
@@ -43,11 +43,11 @@ const lens = through([
   p = t => { const [x, z] = lens(t); return [x, high(t), z]; };
 const until = out - 0.12;
 export default {
-  id: 'door', file: '08_door', beats, set: 'house', grain: 0.6, look: LOOK,
+  id: 'door', file: '08_door', beats, set: 'house', grain: 0.6, look: LOOK, ev: 0.08,
   cam: { hand: 0.5, f: 0, close: 0.04, keys: [{ t: 0, p, look, mm: 24 }, { t: 1, p, look, mm: 23 }, { t: 1.8, p, look, mm: 20 }] },
   play: {
     hour: MORNING, floor: 0, crowd: { share: 1.3, take: 3 },
     doors: { turn: door.turn },
-    players: [{ who: 'rosie', way: rosie, look: [[0, [17.8, 1.5, 24]], [out - 0.1, [24.4, 1.4, 13]]], pose: { smile: 0.3 }, hands: { L: { ...door.hand, grip: 'push', k: [[0.02, 0], [PUSH - 0.02, 1], [until, 1], [until + 0.24, 0]] } } }],
+    players: [{ who: 'rosie', way: rosie, look: [[0, [17.8, 1.5, 24]], [out - 0.1, [24.4, 1.4, 13]]], pose: { smile: 0.3 }, hands: { L: { ...door.hand, grip: 'push', k: [[0.12, 0], [PUSH - 0.02, 1], [until, 1], [until + 0.24, 0]] } } }],
   },
 };

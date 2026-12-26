@@ -162,7 +162,7 @@ export function gates() {
         if (i !== near) return;
         glow.position.set(...reader(i)).y += 0.05;
         glow.color.copy(lamp.color);
-        glow.intensity = (want ? 0.03 : 0.012) * k;
+        glow.intensity = (want ? 0.022 : 0.01) * k;
       });
     },
     mirror(env) {
