@@ -1,10 +1,11 @@
 import * as THREE from 'three';
-import { aloof, H } from '../land.js';
+import { H } from '../land.js';
+import { ink, writingOf } from '../light/writing.js';
 
 const W = 384, HROW = 48, ROWS = 32;
 const at = new THREE.Vector3(), facing = new THREE.Vector3(), view = new THREE.Vector3(), offset = new THREE.Vector3(), vertical = new THREE.Vector3();
 
-/** One name sheet, drawn as depth-tested signs facing the camera. */
+/** One name sheet, drawn as signs facing the camera over the finished picture, hidden by what stands before them. */
 export class Names {
   constructor(scene) {
     const sheet = document.createElement('canvas');
@@ -12,16 +13,13 @@ export class Names {
     this.ctx = sheet.getContext('2d');
     this.rows = []; this.occupied = [];
     const map = new THREE.CanvasTexture(sheet);
-    map.colorSpace = THREE.SRGBColorSpace;
     const g = new THREE.BufferGeometry(), ix = [];
     for (let i = 0; i < ROWS * 4; i += 4) ix.push(i, i + 1, i + 2, i, i + 2, i + 3);
     g.setIndex(ix);
     for (const [k, n] of [['position', 3], ['uv', 2], ['color', 4]]) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(ROWS * 4 * n), n));
-    const m = aloof(new THREE.MeshBasicMaterial({ map, vertexColors: true, transparent: true, depthWrite: false, toneMapped: false, fog: false, side: THREE.DoubleSide }));
-    m.forceSinglePass = true;
-    const mesh = this.mesh = new THREE.Mesh(g, m);
+    const mesh = this.mesh = new THREE.Mesh(g, ink(map));
     mesh.frustumCulled = false; mesh.visible = false;
-    scene.add(mesh);
+    writingOf(scene).add(mesh);
   }
   write(name, live) {
     const found = this.rows.find(q => q.name === name);
@@ -34,7 +32,7 @@ export class Names {
     ctx.fillStyle = 'rgba(17,24,29,.8)'; ctx.beginPath(); ctx.roundRect(1, y + 2, width - 2, HROW - 4, 18); ctx.fill();
     ctx.fillStyle = 'white'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText(name, width / 2, y + HROW / 2, width - 20);
-    this.mesh.material.map.needsUpdate = true;
+    this.mesh.material.uniforms.map.value.needsUpdate = true;
     return this.rows[i] = { i, name, width };
   }
   update(list, camera, dt) {

@@ -3,7 +3,7 @@
 Pull requests are welcome.
 
 1. `npm install`, then `npm run dev`. See the [README](README.md) for how to find your way around, and `docs/` for how each part works.
-2. Before you open a pull request, run `npm run build && node tools/smoke.mjs`. It needs Chrome, but no graphics card.
+2. Before you open a pull request, run `npm run build && node tools/smoke.mjs`. It starts the game, goes everywhere once and fails if a shader does not build. It needs Chrome, but no graphics card, and fetches the room server with `npx`.
 3. If you changed how the game plays, run the suites of `tools/test.mjs` that cover it and say which. They need a real graphics card, so the automatic checks do not run them.
 4. If it can be seen, add a picture.
 

@@ -96,6 +96,28 @@ Rebuild the four plates together with `node tools/film.mjs plates office_superso
 
 **Under the ground (`metro`).** `set: 'metro'` is `src/film/metro.js`: the true Urquinaona (`src/transit/special/urquinaona`) and a train of the 2100 series, built for the film alone, without the game's clock, player or passengers. Places are those of the station's own frame (`urquinaona/plan.js`). `play.parts` says which part of it plays from which second (`steps`, `gate`, `platform`, `doors`, `ride`, `leave`); `train: { in, v, stop, lamps }` is the second its front leaves the tunnel, its speed there, where it stands and how bright its lamps fall on the tiles; `others` are people who wait. The ride stands still: the tunnel goes by, 5 m a lamp. The hall's shader has room for ten lines of light and uses them all, so the train borrows the one farthest from the lens. `alone: 1` on a camera leaves the guest out. The gate he taps is `src/film/gate.js`: a finer machine that stands over the station's own, with steel that mirrors the hall (filmed once from the reader's place), the lamp, the edges and red discs of the wings, the card, and the yellow panels of the way down. He gets off at Maragall: most stations of the line have a wall between the tracks, and one would see only black through the window. `him` in `look` is the place of his eyes.
 
+**The house (`house`).** `set: 'house'` is `src/film/house.js`: the baked Norrsken House of the game (docs/NORRSKEN.md) with the film's own hour, people and doors. Places are metres of the house, as in `tools/norrsken/views.mjs`: x along the building, z = 0 the sea side, z = 27.4 the front door, y = 0 the floor of the hall. Floors by number: −1 (y −4.3), 0, 1 (4.1), 2 (7.9), 3 (11.7), 4 (15.6), roof 5 (19.5). An eye stands 1.6 above its floor. Everything is written in the shot's page, which may hold functions of the second but imports nothing of the game:
+
+    export default { id: 'fika', ..., set: 'house', cam: { f: 0, keys: [{ t: 0, p: [37, 1.6, 2.4], look: [27, 1.6, 7], mm: 28 }] }, play: { hour: 'morning', crowd: 1, players: [...], props: [...], doors: {...} } }
+
+| `play` | |
+|---|---|
+| `hour` | `'morning'` (sun over the sea), `'noon'`, `'golden'` (low sun from the city side), `'night'`; or `{ like: 'golden', sun: [r, g, b], dir: [x, y, z] towards the sun, day: [r, g, b] daylight in the bake, lamp: 1, sky: [r, g, b] }`. `wet`: 0 to 1. Exposure is that of the game on that floor; the shot's `ev` and `look` come on top |
+| `floor`, `floors` | the storey the shot plays on, and the groups that are drawn (8 is the staircase, 9 the courts). Left out, both follow from the camera: all that its eye sees anywhere in the shot is there from the first frame, so nothing pops |
+| `players` | people for close shots, each lit by the light in the air of the room round them, with the sun behind the walls of the house. `floor` if it is not the shot's own, `name` to look at them |
+| ... `{ who: 'rosie', at, yaw, look, pose, hands, holds, sit, seated }` | the lead (`src/hero.js`). `look: [[t, place or name or 'lens', how far the chest turns, seconds], ...]`; `pose`: what `strike` in `keyart.js` takes, or a function of the second; `hands: { R: { at: [[t, [x, y, z]], ...] the wrist, fingers, palm: directions, grip: relax, flat, push, pinch, mug, fist, pole: the elbow, k: 0 to 1 } }`; `sit`: height of the seat, `seated: [[t, 0 to 1], ...]` |
+| ... `{ id, head, at, yaw, look, L, R, smile, lines, holds, ... }` | the fine grade, as in `['players', ...]` above; hands also `mug`, `sip`, `phone`, `folded`, `pocket`, `hip`, `strap`, `tray`, `table`; `cast`: one of the library as they are |
+| ... `way: { pts: [[x, z], ...], speed, start, from }` | instead of `at`: they walk it with their soles on the floor. `speed`: metres a second or `[[t, v], ...]`, `start`: metres gone at second 0, `from`: the second they set off |
+| ... `seat: [x, z]`, `y` | on the nearest seat of the house, whatever its height; another height of the floor, also a function of the second (stairs, a lift) |
+| ... `holds: { thing, side, from, to, by, turn }` | `mug` (`color`, `coffee: 0`), `card`, or anything of `src/people/things.js` and `src/pigeon/held.js`; a list for several |
+| `props` | `{ thing, at: [x, y, z], yaw, size, from, to, contact }`. `at` may be a function of the second, or a list `[[x, y, z, yaw], ...]`: 144 mugs are one drawing |
+| `crowd` | `1`: the members of the game, a fourth of the seats taken, and those at the counters; none where the lens or a player comes near. `{ share, staff: 0, take, keep: [[x, z, radius], ...], list: [{ id: 'polo_man', at, yaw, way, seat, L, R, has, gest }, ...] }`; `id` as in `src/people/cast.js` |
+| `doors` | `turn: [[t, degrees], ...]` the wings of the revolving door; `gates: [[lane 0 to 3, green at, opens at, shuts at], ...]`; `lifts: [[floor, 1 to 3, opens at, shuts at], ...]` |
+| `mirror`, `focus` | the place from which steel, glass and eyes mirror the house (left out: the first of the players); round whom the fine shadows fall |
+| `build` | `[async ({ L, scene, room, roomOf, players, THREE }) => ({ root, tick(t, camera), free() }), ...]`: anything else. `room.dress(object)` puts materials of three.js into the light of the room |
+
+A camera outside the front door (z > 27.4) brings the street front along. `check` tells when the lens or somebody goes through a wall, and when two people stand in one another.
+
 **One table for words.** `lines` of a shot in `tools/score2.cut.json`: who says what, from which second, how long at most. `tools/score2.py` leaves the places for the voices there, the subtitles read it, and
 
     uv run --with numpy tools/film/mouths.py

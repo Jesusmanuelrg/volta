@@ -3,7 +3,7 @@ import { HOUSE } from './skin.js';
 import { beach } from './beach.js';
 
 /** The light of each time the game knows (src/sky.js), as the house gets it: the sky on its light maps, its lamps, the sun and where it stands in the frame of the house, the colour of the sky outside. */
-const hours = {
+export const hours = {
   morning: { day: [1.5, 1.47, 1.46], lamp: 0.95, sun: [4.3, 3.5, 2.7], dir: [0.6, 0.4, -0.7], sky: [0.85, 0.92, 1.05] },
   noon: { day: [1.85, 1.83, 1.8], lamp: 0.9, sun: [2.8, 2.65, 2.46], dir: [0.25, 0.8, -0.55], sky: [0.75, 0.95, 1.25] },
   golden: { day: [1.12, 1.04, 0.98], lamp: 1.08, sun: [5.2, 3.3, 1.6], dir: [0.35, 0.32, 0.88], sky: [0.85, 0.75, 0.75] },
