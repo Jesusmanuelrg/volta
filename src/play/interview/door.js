@@ -3,6 +3,7 @@
 //   step(dt)            once a step of the world: puts up the signs round her
 //   jump(id)            sets her down in front of a door
 import { atEntrance, houseBell } from '../../norrsken/entrance.js';
+import { FIRMS } from '../../norrsken/plan.js';
 import { on } from '../bus.js'; import { isReady } from '../../outline.js'; import { progress, dreamOpen } from './progress.js'; import { PLAYS } from './plays.js'; import { Bells } from './bells.js'; import { AS } from './families.js'; import { placeOf } from './place.js';
 const SCRIPTS = new Set(PLAYS), REACH = 3.2, SEEN = 150, GONE = 210, clean = s => s.replace(/[<&]/g, ''), many = n => n === 1 ? 'One open role' : `${n} open roles`;
 /** Is there an interview written by hand for this company? Only those can be the dream startup. */
@@ -29,7 +30,7 @@ export class Door {
   seen(D, x, z) { return this.streets.clear(x, z, D.wx + D.nx * .6, D.wz + D.nz * .6); }
   /** The door of c as it is known now; looked up again once its house stands: the nearest real front door, and only without one a wall, moved along when another company's bell is there already. */
   door(c) {
-    let D = this.all.get(c.id); if (D?.sure || D && !isReady(c.x, c.z)) return D; const bell = houseBell(c); if (bell) { this.all.set(c.id, bell); return bell; } if (isReady(c.x, c.z)) for (const [, E] of this.entries(c.x, c.z, 34).map(E => [Math.hypot(E.x - c.x, E.z - c.z), E]).sort((a, b) => a[0] - b[0]).slice(0, 4)) if (D = this.beside(c, E)) { this.all.set(c.id, D); return D; }
+    let D = this.all.get(c.id); if (D?.sure || D && !isReady(c.x, c.z)) return D; const bell = houseBell(c); if (bell) { bell.level = FIRMS.find(f => f.id === c.id)?.level ?? 2; this.all.set(c.id, bell); return bell; } if (isReady(c.x, c.z)) for (const [, E] of this.entries(c.x, c.z, 34).map(E => [Math.hypot(E.x - c.x, E.z - c.z), E]).sort((a, b) => a[0] - b[0]).slice(0, 4)) if (D = this.beside(c, E)) { this.all.set(c.id, D); return D; }
     D = { id: c.id, c, name: c.name, ...Door.of(this.streets, c), sure: isReady(c.x, c.z) };
     if (!D.free) for (const s of [0, 1.7, -1.7, 3.4, -3.4, 5.1, -5.1]) { const x = D.wx - D.nz * s, z = D.wz + D.nx * s; if ([...this.all.values()].some(o => o.id !== c.id && o.nx !== undefined && Math.hypot(o.wx - x, o.wz - z) < 1.5)) continue; const w = s ? wall(this.streets, x + D.nx * 1.5, z + D.nz * 1.5, -D.nx, -D.nz, 3) : { x, z, nx: D.nx, nz: D.nz }; if (!w) continue; Object.assign(D, { wx: w.x, wz: w.z, nx: w.nx, nz: w.nz, x: w.x + w.nx, z: w.z + w.nz, yaw: Math.atan2(-w.nx, w.nz) }); break; }
     if (!D.free && isReady(c.x, c.z)) for (const s of [1, -1]) if ([1.15, 1.9, 2.65].every(o => { const x = D.wx + D.nz * o * s, z = D.wz - D.nx * o * s, q = this.streets.resolve({ x: x + D.nx * .25, z: z + D.nz * .25 }, .4); return q && !q.loose && q.nx * D.nx + q.nz * D.nz > .8; })) { D.side = s; D.leaf = true; break; } // a house without a door gets one
@@ -50,28 +51,64 @@ export class Door {
   step(dt) {
     this.quiet -= dt; this.bells.night(this.night()); if ((this.t += dt) < .4) return; this.t = 0; const F = this.firms, p = this.bike.pos; if (!F || this.inside) return;
     if (this.at && !this.at.sure && isReady(this.at.c.x, this.at.c.z)) { this.at = this.door(this.at.c); if (this.foot.active) this.sign(); }
-    let next = null, nd = SEEN; for (const c of F.values()) { const d = Math.hypot(c.x - p.x, c.z - p.z), up = this.bells.has(c.id); if (up && d > GONE) this.bells.drop(c.id); else if (!up && d < nd && isReady(c.x, c.z)) { nd = d; next = c; } } if (next) this.bells.put(this.door(next));
+    let next = null, nd = SEEN; for (const c of F.values()) { const d = Math.hypot(c.x - p.x, c.z - p.z), up = this.bells.has(c.id); if (up && d > GONE) this.bells.drop(c.id); else if (!up && d < nd && isReady(c.x, c.z)) { nd = d; next = c; } } if (next) {
+      const door = this.door(next);
+      if (door.house) {
+        this.houseDoors = [...F.values()].filter(c => houseBell(c)).map(c => this.door(c));
+        this.houseDoors.sort((a, b) => (a.wx - b.wx) * a.nz - (a.wz - b.wz) * a.nx);
+        this.bells.bank(this.houseDoors);
+      } else this.bells.put(door);
+    }
     // riding past somebody who is looking for people: said once each, and not all the time
     if (this.quiet < 0 && !this.foot.active && Math.abs(this.bike.v) < 7.5 && !this.gps()?.goal) for (const D of this.all.values()) if (D.sure && D.c.roles?.length && !this.told.has(D.id) && Math.hypot(D.x - p.x, D.z - p.z) < 22) { this.told.add(D.id); this.quiet = 75; this.ui.toast(`${D.name} is hiring`, `${many(D.c.roles.length)}. Stop, get off with E and ring the bell.`, '', 4200); break; }
   }
-  /** The doors within reach, the nearest first. */
-  get reach() { const p = this.foot.pos; return this.inside || !this.foot.active ? [] : [...this.all.values()].filter(D => D.sure && Math.hypot(D.x - p.x, D.z - p.z) < REACH && !(D.house && atEntrance(p))).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z)); }
-  hint() { const L = this.reach; if (!L.length) return ''; const D = L.find(d => d === this.at) || L[0], n = D.c.roles?.length || 0; return `<kbd class="tap">E</kbd> Ring at ${clean(D.name)}${L.length > 1 ? `, or ${L.length - 1} more` : n ? `, ${many(n).toLowerCase()}` : ''}`; }
+  /** Nearby doors, nearest first. At a shared intercom all the keys are in reach, in panel order. */
+  get reach() {
+    if (this.inside || !this.foot.active) return [];
+    const p = this.foot.pos, distance = d => Math.hypot(d.x - p.x, d.z - p.z);
+    const near = [...this.all.values()].filter(d => d.sure && distance(d) < REACH && !(d.house && atEntrance(p)));
+    near.sort((a, b) => distance(a) - distance(b));
+    return near[0]?.house && this.houseDoors ? this.houseDoors : near;
+  }
+  hint() {
+    const L = this.reach;
+    if (!L.length) return '';
+    if (L[0].house) return '<kbd class="tap">E</kbd> Norrsken House · Choose a bell';
+    const D = L.find(d => d === this.at) || L[0], n = D.c.roles?.length || 0;
+    return `<kbd class="tap">E</kbd> Ring at ${clean(D.name)}${L.length > 1 ? `, or ${L.length - 1} more` : n ? `, ${many(n).toLowerCase()}` : ''}`;
+  }
   key(k) { if (k !== 'use') return false; const L = this.reach; if (!L.length) return false; L.length > 1 ? this.which(L) : this.ring(L[0]); return true; }
 
   // ---- at the bell
   /** Several companies at one door. */
-  which(L) { this.foot.ask.show({ bell: true, title: 'Whose bell?', options: [...L.slice(0, 8).map(D => ({ text: D.name, logo: D.c.logo && `./data/logos/${D.c.logo}`, note: D.c.roles?.length ? many(D.c.roles.length) : '', go: () => this.ring(D) })), { text: 'Nobody\'s', quit: true }] }); }
+  which(L) {
+    const house = L.every(D => D.house);
+    this.foot.ask.show({ bell: true, title: house ? 'Norrsken House' : 'Whose bell?',
+      text: house ? 'Ring for an interview, or walk in and meet the team.' : '',
+      options: [...L.slice(0, 8).map(D => ({ text: D.name, logo: D.c.logo && `./data/logos/${D.c.logo}`, note: D.house ? `Floor ${D.level}` : D.c.roles?.length ? many(D.c.roles.length) : '', go: () => this.ring(D) })), { text: 'Not now', quit: true }] });
+  }
   /** The panel of one company: its jobs, or what one could be there. */
   ring(D) {
-    const c = D.c, R = c.roles || [], own = plays(D.id), go = job => () => this.enter(D, job), rows = R.slice(0, 8).map(r => ({ text: r.title, note: r.long ? 'the long interview' : r.team || '', go: go(r) })), dream = progress.get().chosen === D.id; if (dream && own) rows.unshift({ text: 'They are waiting for you', note: 'your dream startup', go: go(null) });
-    if (!rows.length) for (const f of (c.open || ['operations', 'software']).slice(0, 3)) rows.push({ text: `As ${AS[f]}`, go: go({ title: 'Open application', family: f }) });
-    this.foot.ask.show({ bell: true, logo: c.logo && `./data/logos/${c.logo}`, title: c.name, text: c.what, small: R.length ? `${c.address ? clean(c.address) + '. ' : ''}${many(R.length)}. Which one do you ring for?` : 'Nothing is advertised here today. You can ring anyway.', options: [...rows.slice(0, 8), { text: 'Not now', quit: true }] });
+    if (D.house) this.bells.press(D.id);
+    this.jobs(D);
   }
-  async enter(D, job) {
-    const { id, name } = D, dream = !job && progress.get().chosen === id; this.at = D; this.inside = true; this.bells.press(id); [784, 622].forEach((f, i) => this.sound?.ping?.(f, .9, .07, 'triangle', i * .34)); this.foot.glide(); this.ui.hint(''); const stop = e => e.stopPropagation(); document.addEventListener('keydown', stop); let r;
-    try { r = await this.play(id, { dream, job, rang: true, place: placeOf(D.c) }); } catch (e) { console.error('interview', id, e); this.ui.toast('Nobody opens', 'This interview could not be loaded. Ring again in a moment.', '', 4000); return; } finally { document.removeEventListener('keydown', stop); this.inside = false; }
-    if (r.hired) { this.forget(); if (dream) { const p = progress.get(); delete p.chosen; progress.set(p); } else if (dreamOpen() && !progress.get().dream) await this.dream(); } else if (!r.left) this.ui.toast('Not this time', `${name}: ring again whenever you like. They will ask you something else.`, '', 4500);
+  jobs(D, host) {
+    const c = D.c, R = c.roles || [], own = plays(D.id), go = job => () => this.enter(D, job, host), rows = R.slice(0, 8).map(r => ({ text: r.title, note: r.long ? 'the long interview' : r.team || '', go: go(r) })), dream = progress.get().chosen === D.id; if (dream && own) rows.unshift({ text: 'They are waiting for you', note: 'your dream startup', go: go(null) });
+    if (!rows.length) for (const f of (c.open || ['operations', 'software']).slice(0, 3)) rows.push({ text: `As ${AS[f]}`, go: go({ title: 'Open application', family: f }) });
+    const small = R.length ? `${c.address ? clean(c.address) + '. ' : ''}${many(R.length)}. Which one do you ring for?` : 'Nothing is advertised here today. You can ring anyway.';
+    this.foot.ask.show({ bell: !host, chat: !!host, who: host?.name, logo: !host && c.logo && `./data/logos/${c.logo}`, title: c.name, text: host?.text ?? c.what, small: host ? 'Practice only. The conversation and offers are fictional.' : small, options: [...rows.slice(0, 8), { text: 'Not now', quit: true }] });
+  }
+  async enter(D, job, host) {
+    const { id, name } = D, dream = !job && progress.get().chosen === id;
+    if (!host) {
+      this.at = D;
+      if (!D.house) this.bells.press(id);
+      [784, 622].forEach((f, i) => this.sound?.ping?.(f, .9, .07, 'triangle', i * .34));
+    }
+    this.inside = true; this.foot.glide(); this.ui.hint(''); const stop = e => e.stopPropagation(); document.addEventListener('keydown', stop); let r;
+    const place = placeOf(D.house ? { ...D.c, level: D.level, house: 'modern' } : D.c);
+    try { r = await this.play(id, { dream, job, rang: !host, short: !!host, place }); } catch (e) { console.error('interview', id, e); this.ui.toast('Interview unavailable', 'Please try again in a moment.', '', 4000); return; } finally { document.removeEventListener('keydown', stop); this.inside = false; }
+    if (r.hired) { this.forget(); if (dream) { const p = progress.get(); delete p.chosen; progress.set(p); } else if (dreamOpen() && !progress.get().dream) await this.dream(); } else if (!r.left) this.ui.toast('Not this time', `${name}: ${host ? 'come back' : 'ring again'} whenever you like. They will ask you something else.`, '', 4500);
   }
   /** The last challenge: after three interviews passed she picks the startup she dreams of. */
   async dream() {

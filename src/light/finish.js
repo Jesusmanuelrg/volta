@@ -5,7 +5,7 @@ import { L } from './chunks.js'; import { lift, lower } from '../land.js';
 import { Painter, pass, v, v2, v4 } from './pass.js';
 import { Motion, manyOutputs } from './motion.js';
 import { openness, calm } from './shade.js'; import { follow, spread } from './gloss.js'; import { shafts, soften } from './shafts.js';
-import { steady, shake } from './steady.js'; import { ways, longest, reach, smear, TILE } from './smear.js'; import { focus, lens } from './lens.js';
+import { steady, shake } from './steady.js'; import { ways, longest, reach, smear, TILE } from './smear.js'; import { focus, lens } from './lens.js'; import { write } from './writing.js';
 
 /** Metres across the opening of the photo camera's lens. */
 const APERTURE = .045;
@@ -46,7 +46,7 @@ export function alike(w, h, samples) {
 export class Finish {
   constructor(renderer) {
     manyOutputs(renderer.getContext()); this.r = renderer; this.motion = new Motion(renderer); this.painter = new Painter(renderer); this.size = new THREE.Vector2(); this.inner = new THREE.Vector4(); this.outer = new THREE.Vector4(); this.jit = new THREE.Vector2();
-    this.ao = true; this.level = 2; this.look = LOOK; this.warm = true; /** Pictures are laid over one another (steady.js). Without it, as in the film and on every stage of its own, each picture stands alone and its edges are smoothed by samples. */ this.remembers = false; /** Whether fast things leave a streak. */ this.streaks = true; /** The photo camera is up: only what it is focused on is sharp. */ this.camera = false;
+    this.ao = true; this.level = 2; this.look = LOOK; this.warm = true; /** Pictures are laid over one another (steady.js). Without it, as in the film and on every stage of its own, each picture stands alone and its edges are smoothed by samples. */ this.remembers = false; /** The film lays slivers of one frame over one another: a stage that counts them here (0 to 31) gets other grain in the shade of each, and none in their sum. */ this.sliver = 0; /** Whether fast things leave a streak. */ this.streaks = true; /** The photo camera is up: only what it is focused on is sharp. */ this.camera = false;
     this.mZ = pass({ tD: v(null), nf: v2() }, 'uniform highp sampler2D tD; uniform vec2 nf; void main() { float d = texelFetch(tD, ivec2(gl_FragCoord.xy) * 2, 0).r * 2. - 1.; gl_FragColor = vec4(2. * nf.x * nf.y / (nf.y + nf.x - d * (nf.y - nf.x)), 0., 0., 1.); }');
     this.mAO = openness(); this.mBlur = calm(); this.mMir = follow(); this.mStreak = spread(); this.mAir = shafts(); this.mSoft = soften(); this.mJoin = compose(); this.mSteady = steady(); this.mWays = ways(); this.mLong = longest(); this.mReach = reach(); this.mSmear = smear(); this.mFocus = focus(); this.mLens = lens(); this.mOut = develop();
     // glow: the light scattered inside a lens and an eye. Shrink six times, then grow back, adding as it goes
@@ -88,7 +88,7 @@ export class Finish {
     r.setRenderTarget(this.rt); r.clear(); try { if (this.paint) this.paint(r, scene, camera); else r.render(scene, camera); /* src/transit/below.js draws two worlds into one picture */ } finally { e[8] = x; e[9] = y; camera.projectionMatrixInverse.copy(P).invert(); L.lTick.value = 0; this.motion.end(); }
   }
   picture(scene, camera, ex) {
-    LOOK.level = this.level; const nice = this.ao, wet = U.uWet.value > .3, all = this.warm; this.world(scene, camera); const { rt, half, inner, outer, motion } = this, [color, face, go] = rt.textures, depth = rt.depthTexture, t = Math.tan(camera.fov * Math.PI / 360), P = (this.P ??= new THREE.Vector4()).set(t * camera.aspect, t, 0, 0), full = this.level > 1 || all, tick = this.remembers ? motion.frame % 32 : 0;
+    LOOK.level = this.level; const nice = this.ao, wet = U.uWet.value > .3, all = this.warm; this.world(scene, camera); const { rt, half, inner, outer, motion } = this, [color, face, go] = rt.textures, depth = rt.depthTexture, t = Math.tan(camera.fov * Math.PI / 360), P = (this.P ??= new THREE.Vector4()).set(t * camera.aspect, t, 0, 0), full = this.level > 1 || all, tick = this.remembers ? motion.frame % 32 : this.sliver;
     const gloss = nice && (full || wet), sun = L.lSun.value, air = nice && full && !this.paint && sun.w > .1 && camera.position.y < 150 || all, nf = (this.nf ??= new THREE.Vector2()).set(camera.near, camera.far), up = (this.above ??= new THREE.Vector3()).set(0, 1, 0).transformDirection(camera.matrixWorldInverse);
     if (nice || all) {
       this.draw(this.mZ, this.z, { tD: depth, nf }); const d = (this.d ??= new THREE.Vector3()).set(sun.x, sun.y, sun.z).transformDirection(camera.matrixWorldInverse);
@@ -104,6 +104,7 @@ export class Finish {
     }
     this.glow(light); const now = performance.now(), dt = Math.min(.1, (now - (this.then || 0)) / 1000); this.then = now; this.draw(this.mEye, this.eye[1], { t: this.dn[4].texture, old: this.eye[0].texture, k: this.fresh ? 1 : 1 - Math.exp(-dt * 1.6), key: this.look.key / ex }); this.eye.reverse(); this.fresh = false;
     this.mOut.uniforms.look.value.set(this.look.con, this.look.sat, this.look.cool, this.look.warm || 0); this.draw(this.mOut, this.out, { tC: light.texture, tB: this.up[0].texture, tE: this.eye[0].texture, tL: this.up[3].texture, ex, eye: nice ? 1 : 0, bl: this.look.bloom, open: this.look.open });
+    write(this.r, scene, camera, this.out, { tD: depth, inner, outer, jit: this.jit, nf: this.nf });
     this.mEnd.uniforms.e.value.set(outer.z, outer.w); this.draw(this.mEnd, null, { t: this.out.texture, tZ: this.z.texture, soft: nice && full ? this.look.near * outer.y / 1350 : 0, steps: this.old ? .13 : .045, sharp: this.old ? .22 : .1 }); this.look.near = 0; this.warm = false;
   }
   /** The share of a frame during which the shutter is open: that of a film camera at 50 frames a second, whatever the speed at which this computer draws. */
