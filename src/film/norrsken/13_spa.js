@@ -9,8 +9,8 @@ const { beats } = row('spa'),
   OUT = 1.2;
 /** How high the eye is: down with the splash, a while over the stone, up through the water. */
 const DIVE = [
-  [0, [50.9, WATER + 0.05, 8.2], [48.6, WATER - 0.35, 5.4]],
-  [0.3, [50.8, WATER - 0.5, 8.0], [47.4, WATER - 0.9, 3.4]],
+  [0, [50.9, WATER - 0.03, 8.2], [48.6, WATER - 0.5, 5.4]],
+  [0.3, [50.8, WATER - 0.52, 8.0], [47.4, WATER - 0.9, 3.4]],
   [0.75, [50.65, WATER - 0.55, 7.7], [46.4, WATER - 0.75, 1.9]],
   [OUT, [50.5, WATER, 7.35], [45.9, WATER + 0.12, 1.2]],
   [1.5, [50.4, WATER + 0.52, 7.1], [45.7, WATER + 0.55, 1.0]],
@@ -24,22 +24,22 @@ export default {
   cam: { hand: 0.25, f: 0, close: 0.03, keys: DIVE.map(([t, p, look]) => ({ t, p, look, mm: 22 })) },
   cuts: [
     { t: COUCH, cam: { hand: 0.12, f: 2.8, fine: 2, close: 0.05, keys: [
-      { t: 0, p: [55.62, -2.98, 12.66], look: [55.5, -3.17, 13.6], mm: 38, focus: 0.98 },
-      { t: HUM - COUCH, p: [55.6, -2.99, 12.72], look: [55.49, -3.17, 13.6], mm: 38, focus: 0.92 },
+      { t: 0, p: [55.5, -2.5, 12.74], look: [55.39, -3.29, 13.6], mm: 36, focus: 1.15 },
+      { t: HUM - COUCH, p: [55.48, -2.53, 12.79], look: [55.39, -3.29, 13.6], mm: 36, focus: 1.1 },
     ] } },
     { t: HUM, cam: { hand: 0.08, f: 4, fine: 2, close: 0.03, keys: [
-      { t: 0, p: [55.65, -2.78, 13.44], look: [55.635, -3.14, 13.8], mm: 48 },
-      { t: EYE - HUM, p: [55.65, -2.8, 13.46], look: [55.635, -3.14, 13.8], mm: 48 },
+      { t: 0, p: [55.43, -2.78, 13.44], look: [55.42, -3.14, 13.8], mm: 48 },
+      { t: EYE - HUM, p: [55.43, -2.8, 13.46], look: [55.42, -3.14, 13.8], mm: 48 },
     ] } },
-    { t: EYE, cam: { hand: 0.08, f: 2.8, fine: 2, close: 0.05, keys: [{ t: 0, p: [55.55, -2.98, 12.95], look: [55.4, -3.24, 13.56], mm: 50, focus: 0.7 }] } },
+    { t: EYE, cam: { hand: 0.08, f: 2.8, fine: 2, close: 0.05, keys: [{ t: 0, p: [55.42, -2.86, 13.1], look: [55.34, -3.36, 13.54], mm: 46, focus: 0.66 }] } },
   ],
   play: {
     hour: 'night', floor: -1, floors: [-1], mirror: [55.4, -2.9, 12.6], focus: FACE,
     build: [
-      part('rosie', { at: BED, floor: FLOOR, lean: 34, head: { turn: -0.2, nod: 0.12, tip: 0.05 }, wakes: EYE, sees: [55.7, -3.1, 13.8] }),
-      part('cup', { at: [55.74, LEDGE, 13.82], yaw: 12 }),
-      part('phone', { at: [55.6, LEDGE, 13.81], to: [55.618, LEDGE, 13.812], yaw: 180, bright: 0.55, hum: HUM, seconds: 0.9 }),
-      part('swimmer', { at: [46.1, -5.86, 3.7], yaw: 205, from: OUT, to: COUCH }),
+      part('rosie', { at: BED, floor: FLOOR, lean: 34, head: { turn: -0.2, nod: 0.12, tip: 0.05 }, wakes: EYE, sees: [55.6, -2.95, 13.3] }),
+      part('cup', { at: [55.52, LEDGE, 13.82], yaw: 12 }),
+      part('phone', { at: [55.385, LEDGE, 13.81], to: [55.403, LEDGE, 13.812], yaw: 180, bright: 0.55, hum: HUM, seconds: 0.9 }),
+      part('swimmer', { at: [46.1, -5.74, 3.7], yaw: 205, from: OUT, to: COUCH }),
       part('lamps', [
         { p: [56.5, -2.0, 12.4], at: FACE, colour: 0xffd9ae, k: 1.6, angle: 0.5, shade: 1 },
         { p: [54.6, -2.7, 13.9], at: FACE, colour: 0xffc98f, k: 1.2, angle: 0.6 },

@@ -36,6 +36,30 @@ async function bather(L, person, colour) {
   };
 }
 
+/** Hair out of the pool: darker, in heavier strands and closer to the head; and lids that are skin, not the painted lashes of an open eye drawn out over them. The answer: how far the left and the right eye are shut. */
+function damp(hero) {
+  const { skin, hair } = hero.face.h.parts,
+    lids = { value: new THREE.Vector2(1, 1) },
+    close = /* glsl */ `
+vec3 heavy(vec3 p) { const vec3 c = vec3(0., .033, .094); vec3 d = p - c; float low = .018 - p.z * .16 - p.y, l = length(d / vec3(.100, .104, .122)); if (low > 0.) l = max(1., length(d.xz / vec2(.095, .115)) / (1. + low * 7.)); return c + d / max(1., mix(1., l, .72)); }`,
+    wrap = (m, key, vertex, fragment) => {
+      const was = m.onBeforeCompile;
+      m.customProgramCacheKey = () => key;
+      m.onBeforeCompile = (s, r) => {
+        was.call(m, s, r);
+        s.uniforms.uLids = lids;
+        s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>${close}`).replace('#include <skinning_vertex>', `${vertex}\n#include <skinning_vertex>`);
+        s.fragmentShader = `uniform vec2 uLids;\n${s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>\n${fragment}`)}`;
+      };
+      m.needsUpdate = true;
+    },
+    dark = k => `{ float grey = dot(diffuseColor.rgb, vec3(.3, .59, .11)); diffuseColor.rgb = mix(diffuseColor.rgb, pow(max(diffuseColor.rgb, 0.), vec3(1.22, 1.32, 1.42)) * .62, ${k}); }`;
+  if (hair) wrap(hair.material, 'spaCards', 'transformed = heavy(transformed);', dark('1.'));
+  wrap(skin.material, 'spaSkin', 'transformed = heavy(transformed);', `${dark('smoothstep(.05, .4, texture2D(tMask, vMapUv).g)')}
+    { vec2 e = vec2(abs(vCanon.x) - .0315, vCanon.y - .0375) / vec2(.0185, .0088); float k = smoothstep(1.15, .55, length(e)) * (vCanon.x < 0. ? uLids.x : uLids.y); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.46, .245, .175), k * .8); }`);
+  return lids.value;
+}
+
 /** Flat on the back of the couch, which leans by so many degrees; high: the seat above the floor. Everything as in spa.js of the game, but still. */
 function lying(t, high, lean, { turn = 0, nod = 0, tip = 0 } = {}) {
   const breath = Math.sin(t * 1.35),
@@ -59,7 +83,10 @@ function lying(t, high, lean, { turn = 0, nod = 0, tip = 0 } = {}) {
 export const rosie = q => async ({ L, room }) => {
   const { hero, suit, free } = await bather(L, 'rosie', q.colour ?? 'Atlantic'),
     { root } = hero,
-    undress = room.dress(root);
+    lids = damp(hero),
+    undress = room.dress(root),
+    { h } = hero.face,
+    ahead = V();
   root.position.set(q.at[0], q.floor, q.at[2]);
   root.updateMatrixWorld(true);
   const high = (q.at[1] - q.floor) / root.scale.y;
@@ -68,8 +95,12 @@ export const rosie = q => async ({ L, room }) => {
     tick(t) {
       const open = smooth((t - q.wakes) / 0.13),
         pose = lying(t, high, q.lean, q.head);
-      pose.face = { smile: 0.42, crook: 0.05, brow: 0, squint: 0, blink: 1, blinkR: 1 - 0.94 * open, look: [0.1, -0.12], at: open > 0 && q.sees ? root.worldToLocal(V(...q.sees)) : undefined };
+      pose.face = { smile: q.smile ?? 0.42, crook: 0.05, brow: 0.12 * open, squint: 0, blink: 1, blinkR: 1 - open, look: [0, 0] };
       solve(hero.body, pose);
+      ahead.set(0, -0.25, -3).applyMatrix4(h.skull.matrixWorld);
+      lids.set(1, 1 - open);
+      h.set({ eyeBlinkLeft: 1.04, eyeBlinkRight: 1.04 - 1.0 * open, eyeWideLeft: -0.24, eyeWideRight: -0.24 + 0.3 * open });
+      h.look(ahead, open > 0 && q.sees ? ahead.clone().lerp(V(...q.sees), smooth((t - q.wakes - 0.1) / 0.1)) : ahead).tick();
     },
     free() {
       undress();

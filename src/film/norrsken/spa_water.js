@@ -163,7 +163,8 @@ export function water({ L, scene, house, room }, o) {
   sheet.renderOrder = 900;
   foam.renderOrder = 901;
 
-  const other = new THREE.PerspectiveCamera(),
+  const other = Object.assign(new THREE.PerspectiveCamera(), { matrixWorldAutoUpdate: false }),
+    layers = L.camera.layers.mask,
     cube = new THREE.CubeCamera(0.05, 80, above),
     clip = new THREE.Vector4(),
     q = new THREE.Vector4();
@@ -195,7 +196,9 @@ export function water({ L, scene, house, room }, o) {
     other.up.set(e[4], -e[5], e[6]);
     other.position.copy(p);
     other.lookAt(p.clone().add(ahead));
-    other.updateMatrixWorld(true);
+    other.updateMatrix();
+    other.matrixWorld.copy(other.matrix);
+    other.matrixWorldInverse.copy(other.matrix).invert();
     other.projectionMatrix.copy(camera.projectionMatrix);
     uniforms.uMirrorView.value.multiplyMatrices(other.projectionMatrix, other.matrixWorldInverse);
     const cut = new THREE.Plane(V(0, up, 0), -up * POOL.water + 0.004).applyMatrix4(other.matrixWorldInverse),
@@ -237,7 +240,6 @@ export function water({ L, scene, house, room }, o) {
       r.setRenderTarget(straight);
       r.render(scene, bare);
       HOUSE.uEye.value.copy(other.position);
-      other.matrixWorldAutoUpdate = false;
       r.setRenderTarget(mirrored);
       r.render(scene, other);
     });
@@ -249,8 +251,8 @@ export function water({ L, scene, house, room }, o) {
       const on = t >= o.from && t < o.to;
       root.visible = on;
       if (c !== L.camera) return;
-      if (on) c.layers.enable(ONLY);
-      else c.layers.disable(ONLY);
+      if (on) c.layers.set(ONLY);
+      else c.layers.mask = layers;
       if (!on) return;
       if (!taken) {
         taken = true;
@@ -269,7 +271,7 @@ export function water({ L, scene, house, room }, o) {
       foam.visible = y < POOL.water + 0.05;
     },
     free() {
-      L.camera.layers.disable(ONLY);
+      L.camera.layers.mask = layers;
       glass.material = was;
       for (const x of [dry, straight, mirrored, above, plane, sheet.material, foam.geometry, foam.material]) x.dispose();
     },
