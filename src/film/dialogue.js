@@ -1,6 +1,6 @@
 import { clamp } from '../data.js';
 import { smooth } from './track.js';
-const NARROW = "'Archivo Narrow', 'Arial Narrow', sans-serif", ROUND = "Cabin, 'Gill Sans', Optima, sans-serif", GOLD = '#ffb21e', PAPER = [247, 245, 238], INK = [20, 22, 26];
+const NARROW = "'Archivo Narrow', 'Arial Narrow', sans-serif", ROUND = "Cabin, 'Gill Sans', Optima, sans-serif", GOLD = '#ffb21e', PAPER = [247, 245, 238], INK = [20, 22, 26], DARK = [16, 18, 22];
 const TONE = { honest: [74, 163, 223], bold: [232, 98, 44], funny: [224, 161, 27], safe: [139, 143, 150], bluff: [168, 105, 201] };
 /** How much larger than in a window 1280 wide: a film is also seen on a phone. */
 const LARGER = 1.16;
@@ -26,7 +26,7 @@ export const DIALOGUE = {
     const px = X(LARGER / 1280), W = 520 * px, H = 46 * px, gap = 6 * px, x = X(.95) - W, foot = X(.5625 * .89), n = q.list.length; g.globalAlpha *= clamp(t / .1, 0, 1); g.textBaseline = 'middle';
     q.list.forEach(([text, tone], i) => {
       const on = lit(i, q.steps, t), y = foot - (n - i) * H - (n - 1 - i) * gap, middle = y + H / 2, key = 26 * px, kx = x + 12 * px;
-      g.fillStyle = `rgba(16, 18, 22, ${.85 * (1 - on)})`; g.beginPath(); g.roundRect(x, y, W, H, 14 * px); g.fill(); g.fillStyle = rgb(PAPER, 1, on); g.fill();
+      g.fillStyle = rgb(mix(DARK, PAPER, on), 1, .85 + .15 * on); g.beginPath(); g.roundRect(x, y, W, H, 14 * px); g.fill();
       g.fillStyle = `rgba(255, 255, 255, ${.12 * (1 - on)})`; g.fillRect(kx, middle - key / 2, key, key); g.fillStyle = rgb(TONE[tone], 1, on); g.fillRect(kx, middle - key / 2, key, key);
       g.fillStyle = '#fff'; g.textAlign = 'center'; g.font = `700 ${15 * px}px ${NARROW}`; g.fillText(String(i + 1), kx + key / 2, middle + .8 * px);
       g.fillStyle = rgb(mix([255, 255, 255], INK, on)); g.textAlign = 'left'; g.font = `500 ${18.56 * px}px ${ROUND}`; g.fillText(text, kx + key + 12 * px, middle + .8 * px);
@@ -34,9 +34,9 @@ export const DIALOGUE = {
     });
   },
   mission(g, q, t, _, X) {
-    const u = clamp(t / .5, 0, 1), slam = 1 - (1 - u) ** 3 * Math.cos(u * 4.2), y = X(.5625 * (q.y ?? .5)), come = clamp(t / .15, 0, 1), dark = g.createLinearGradient(0, y - X(.17), 0, y + X(.17));
+    const u = clamp(t / .4, 0, 1), slam = 1 - (1 - u) ** 3 * Math.cos(u * 4.2), y = X(.5625 * (q.y ?? .5)), come = clamp(t / .15, 0, 1), dark = g.createLinearGradient(0, y - X(.17), 0, y + X(.17));
     for (const [at, a] of [[0, 0], [.32, .62], [.68, .62], [1, 0]]) dark.addColorStop(at, `rgba(0, 0, 0, ${a * come})`); g.fillStyle = dark; g.fillRect(0, y - X(.17), X(1), X(.34)); g.textAlign = 'center'; g.textBaseline = 'middle';
     g.save(); g.globalAlpha *= come; g.translate(X(.5), y); const s = 2.3 - 1.3 * slam; g.scale(s, s); g.font = `700 ${X(.12)}px ${NARROW}`; g.fillStyle = GOLD; g.fillText(q.text.toUpperCase(), 0, 0); g.restore();
-    if (q.under) { const r = smooth((t - .22) / .3); g.globalAlpha *= r; g.font = `700 ${X(.036)}px ${NARROW}`; g.fillStyle = '#fff'; g.fillText(q.under, X(.5), y + X(.078) + X(.014) * (1 - r)); }
+    if (q.under) { const r = smooth((t - .16) / .2); g.globalAlpha *= r; g.font = `700 ${X(.036)}px ${NARROW}`; g.fillStyle = '#fff'; g.fillText(q.under, X(.5), y + X(.078) + X(.014) * (1 - r)); }
   },
 };

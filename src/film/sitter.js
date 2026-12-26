@@ -6,12 +6,13 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), SIDES = ['L', 'R'
 /** A person of the library at a table, close to the lens, whose hands can lie on things. Everything of Resident, and:
  * lang and lips of a line: its language, and how it is spoken if that is not how it is written ("one forty four");
  * reach: { L, R }: functions of time -> [how far 0..1, place in the world, part of the hand that is to be there: 'wrist', 'palm' (where a hand holds things), 'tip' (of the index) or 'tips' (between index and ring finger)].
+ * thumbs: { L, R }: functions of time -> [yaw, pitch, roll] of the thumb from its rest, as bend() of a head takes them.
  * An arm of the score without `on` keeps that place exactly, one with `on` is drawn to the table. */
 export class Sitter extends Resident {
   /** spot: (who or place, t) -> a point of the world; a point with `face: true` is somebody's face, and the eyes wander over it. */
   set(t, spot) {
     const { drive } = this.one, { q } = this, about = { seat: q.sit, table: q.sit ? .74 : 0, seed: q.seed };
-    this.face.updateWorldMatrix(true, false); this.part ||= this.study(spot, about); drive.show(this.part, t, about);
+    this.face.updateWorldMatrix(true, false); this.part ||= this.study(spot, about); for (const k of SIDES) if (q.thumbs?.[k]) this.one.h.bend(`${k} Finger0`, ...q.thumbs[k](t)); drive.show(this.part, t, about);
     const far = SIDES.map(k => q.reach?.[k]?.(t)); if (!far.some(r => r?.[0])) return;
     const free = far.map((_, i) => this.wrist(i)), goal = far.map(r => r?.[0] ? V(...drive.toOwn(r[1].toArray())) : null);
     for (let round = 0; round < 4; round++) drive.show(this.part, t, { ...about, more: { at: goal.map((g, i) => g && free[i].clone().lerp(this.wrist(i).add(g).sub(this.place(i, far[i][2])), far[i][0]).toArray()) } });
