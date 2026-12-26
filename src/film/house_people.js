@@ -1,11 +1,12 @@
 import * as THREE from 'three';
-import { clamp, hash } from '../data.js';
+import { angleTo, clamp, hash, lerp } from '../data.js';
 import { Hero } from '../hero.js';
 import { solve, lookTo } from '../hero/acts.js';
 import { SIDE, turn, RELAX, FLAT, FIST, mixGrip } from '../hero/body.js';
 import { INDEX } from '../hero/rig.js';
 import { fabric } from '../hero/skin.js';
-import { gait, strideOf } from '../play/gait.js';
+import { Feet } from '../play/feet.js';
+import { draft, finish, gait, strideOf } from '../play/gait.js';
 import { sit } from '../play/moves.js';
 import { ARMS } from '../people/acting.js';
 import { HOLD, GRIP, solve as crowdPose, stride } from '../people/pose.js';
@@ -23,7 +24,9 @@ const RAD = Math.PI / 180,
   UP = V(0, 1, 0);
 
 for (const k of ['coffee', 'sip', 'phone', 'call', 'folded', 'pocket', 'hip', 'strap', 'tray', 'table', 'lap']) ARMS[k] ??= { ...HOLD[k], g: GRIP[k] ?? GRIP.coffee };
-ARMS.mug = ARMS.coffee;
+ARMS.mug = { ...ARMS.coffee, g: [0.13, 0.46] };
+/** Where a mug sits in the hand of somebody of the fine grade: its rim over the thumb, its handle away from the palm. m: 1 for the right hand, -1 for the left. */
+const CUPPED = m => ({ by: [-0.014 * m, 0.03, -0.01], turn: [0, (-Math.PI / 2) * m, 0] });
 
 /** The middle of a card between her thumb and the bent forefinger of the grip `card`, in the hand's own centimetres. */
 export const PINCHED = [13.5, 3.47, -3.95];
@@ -38,17 +41,25 @@ export const GRIPS = {
   mug: { thumb: [0.35, 0.3, 0.2, 0], index: [0.75, 0.85, 0.5, 0], middle: [0.8, 0.9, 0.55, 0], ring: [0.85, 0.95, 0.55, 0], little: [0.9, 1, 0.55, 0] },
 };
 
-/** Where somebody is at any second, from `at` and `yaw` or along `way`: { pts: [[x, z], ...], speed: a number or [[t, metres a second], ...], start: metres along it at second 0, from: the second they set off }, or a function of the second that gives [x, z]. y: the floor, a number or a function of the second. */
+/** Where somebody is at any second, from `at` and `yaw` or along `way`: { pts: [[x, z], ...], speed: a number or [[t, metres a second], ...], start: metres along it at second 0, from: the second they set off }, or a function of the second that gives [x, z]; with `yaw` as well, that is where they look while they stand. y: the floor, a number or a function of the second. */
 export function standing(q, floor) {
   const y = typeof q.y === 'function' ? q.y : () => q.y ?? floor;
   if (!q.way) return t => ({ x: q.at[0], y: y(t), z: q.at[1], yaw: (q.yaw || 0) * RAD, v: 0, s: 0 });
+  /** Whoever hardly moves goes on facing `yaw`, if the shot gives one: a drift of a centimetre must not turn them round. */
+  const facing = (yaw, v) => {
+    if (q.yaw === undefined) return yaw;
+    const own = q.yaw * RAD,
+      off = Math.atan2(Math.sin(yaw - own), Math.cos(yaw - own));
+    return own + off * smooth((v - 0.25) / 0.5);
+  };
   if (typeof q.way === 'function') {
     const h = 0.05;
     return t => {
       const [x, z] = q.way(t),
         [a, b] = q.way(t - h),
-        [c, d] = q.way(t + h);
-      return { x, y: y(t), z, yaw: Math.atan2(c - a, b - d), v: Math.hypot(c - a, d - b) / 2 / h, s: 0 };
+        [c, d] = q.way(t + h),
+        v = Math.hypot(c - a, d - b) / 2 / h;
+      return { x, y: y(t), z, yaw: facing(Math.atan2(c - a, b - d), v), v, s: 0 };
     };
   }
   const R = new Ride(q.way.pts, q.way.speed, null, { flat: 0.45, ...q.way }),
@@ -56,8 +67,9 @@ export function standing(q, floor) {
   return t => {
     const u = t - from,
       s = u >= 0 ? R.dist(u) : R.dist(0) + R.v(0) * u,
-      p = R.on(s);
-    return { x: p.x, y: y(t), z: p.z, yaw: p.yaw, v: Math.max(0, R.v(Math.max(0, u))), s };
+      p = R.on(s),
+      v = Math.max(0, R.v(Math.max(0, u)));
+    return { x: p.x, y: y(t), z: p.z, yaw: facing(p.yaw, v), v, s };
   };
 }
 
@@ -73,6 +85,38 @@ function steps(where, far) {
       list.push(list.at(-1) + (v > 0.05 ? (v * h) / far(v) : 0));
     }
     return list[i] + (list[i + 1] - list[i]) * (k - i);
+  };
+}
+
+/** The way of somebody over the floors of the house, walked once in advance by the feet of the game (src/play/feet.js), which plant every sole on the ground or on its step. They go forward in time only; what they did is kept, so any moment can be asked for in any order. height(x, z, y): the floor under a place, nearest below somebody at y. Gives { y, D } at a second: the height she stands at and the draft for finish(). */
+function trodden(where, height, until, seed) {
+  const h = 1 / 120,
+    from = -1.2,
+    feet = new Feet(),
+    rows = [];
+  let p = where(from),
+    y = p.y,
+    cycle = 0;
+  for (let t = from; t <= until + 2 * h; t += h) {
+    const was = p.yaw;
+    p = where(t);
+    y = height(p.x, p.z, y) ?? y;
+    if (p.v > 0.05) cycle += (p.v * h) / strideOf(p.v);
+    const stand = y,
+      D = draft({ t: t + seed, cycle, v: p.v });
+    feet.settle(D, { x: p.x, z: p.z, yaw: p.yaw, y, v: p.v, spin: angleTo(was, p.yaw) / h, ground: (a, b) => height(a, b, stand) ?? stand }, h);
+    rows.push({ y, D });
+  }
+  return t => {
+    const k = clamp((t - from) / h, 0, rows.length - 1.001),
+      i = Math.floor(k),
+      u = k - i,
+      { y, D: a } = rows[i],
+      { y: to, D: b } = rows[i + 1],
+      rise = to - y,
+      body = a.body.map((v, j) => lerp(v, b.body[j] + (j === 1 ? rise : 0), u)),
+      foot = s => ({ ...a.feet[s], ...Object.fromEntries(['x', 'y', 'z', 'lift', 'out', 'bend', 'slope'].map(n => [n, lerp(a.feet[s][n] ?? 0, (b.feet[s][n] ?? 0) + (n === 'y' ? rise : 0), u)])) });
+    return { y, D: { ...a, body, feet: { L: foot('L'), R: foot('R') } } };
   };
 }
 
@@ -112,8 +156,9 @@ export class Fine {
     }
     this.undress = q.outfit?.(this.one.face);
     this.root = this.one.face;
-    this.held = list(q.holds).map(h => {
-      const mesh = thing(h.thing, h);
+    this.held = list(q.holds).map(o => {
+      const h = o.thing === 'mug' ? { ...CUPPED(o.side === 'L' ? -1 : 1), ...o } : o,
+        mesh = thing(h.thing, h);
       mesh.matrixAutoUpdate = false;
       this.root.add(mesh);
       return { h, mesh };
@@ -170,16 +215,20 @@ function sole(contact, a, b, y, up) {
   contact.put(m.x, y, m.z, Math.atan2(b.x - a.x, a.z - b.z), 0.08 + l * 0.35, 0.19 + l * 0.3, 0.8 / (1 + l * 16) ** 2);
 }
 
-/** Rosie, the lead, as in the first film (src/hero.js), but on her feet: she walks a way with her soles on the floor, stands or sits. She keeps her clothes for herself, so that the street's own Rosie is never lit like a room. */
+/** Rosie, the lead, as in the first film (src/hero.js), but on her feet: she walks a way with her soles on the floor and on the steps of every stair, stands or sits. She keeps her clothes for herself, so that the street's own Rosie is never lit like a room. */
 export class Lead {
-  constructor(q, floor) {
+  constructor(q, floor, height, len) {
+    const where = standing(q, floor),
+      way = q.way && q.y === undefined && q.sit === undefined ? trodden(where, height, len, q.seed ?? 0) : null;
     this.q = { ...q };
     this.name = q.name ?? 'rosie';
-    this.where = standing(q, floor);
-    this.gone = steps(this.where, strideOf);
+    this.where = way ? t => ({ ...where(t), y: way(t).y }) : where;
+    this.way = way;
+    this.height = way && height;
+    this.gone = steps(where, strideOf);
     this.pose = typeof q.pose === 'function' ? q.pose : () => q.pose;
     this.seated = q.sit === undefined ? null : track(q.seated ?? 1);
-    this.hands = Object.fromEntries(Object.entries(q.hands || {}).map(([s, h]) => [s, Object.fromEntries(Object.entries(h).map(([k, v]) => [k, typeof v === 'function' || k === 'grip' || k === 'point' ? v : track(v)]))]));
+    this.hands = Object.fromEntries(Object.entries(q.hands || {}).map(([s, h]) => [s, Object.fromEntries(Object.entries(h).map(([k, v]) => [k, typeof v === 'function' || k === 'grip' || k === 'point' || k === 'lean' ? v : track(v)]))]));
   }
   async load() {
     Lead.star ??= new Hero(null, undefined, fabric()).load('film');
@@ -210,7 +259,7 @@ export class Lead {
     root.position.set(p.x, p.y, p.z);
     root.rotation.set(0, -p.yaw, 0);
     const u = t + (q.seed ?? 0),
-      P = this.seated ? sit(u, this.seated(t), q.sit) : gait({ t: u, cycle: this.gone(t) + (q.foot ?? 0), v: p.v });
+      P = this.seated ? sit(u, this.seated(t), q.sit) : this.way ? finish(this.way(t).D) : gait({ t: u, cycle: this.gone(t), v: p.v });
     root.updateMatrixWorld(true);
     const own = v => root.worldToLocal(v),
       way = v => V(...v).applyQuaternion(root.quaternion.clone().invert());
@@ -232,6 +281,9 @@ export class Lead {
       const lies = turn(H.d, H.n, way(a.fingers(t)).normalize(), way(a.palm(t))),
         off = a.point ? H.pt(...(a.point === 'card' ? PINCHED : a.point)).sub(H.pt(0, 0, 0)).applyQuaternion(lies) : V(),
         to = { p: own(V(...a.at(t))).sub(off), q: lies, pole: a.pole ? way(a.pole(t)) : V(m * 0.6, -0.8, 0.5).applyQuaternion(P.chest), grip: GRIPS[a.grip] ?? a.grip ?? RELAX, lift: 0 };
+      const joint = V(m * 0.17, 0.46, 0).applyQuaternion(P.chest).add(P.hip),
+        arm = to.p.clone().sub(joint).clampLength(0, 0.98 * (H.la + H.lf) + (a.lean ?? 0.12));
+      to.p.copy(joint).add(arm);
       if (k >= 1) P['hand' + s] = to;
       else P['hand' + s] = { ...to, p: rest.p.clone().lerp(to.p, k), q: k > 0.35 ? to.q : null, pole: rest.pole.clone().lerp(to.pole, k), grip: mixGrip(rest.grip || RELAX, to.grip, k) };
     }
@@ -258,7 +310,8 @@ export class Lead {
       const at = n => V().setFromMatrixPosition(this.h.body.bones[INDEX[n + s]].matrixWorld),
         a = at('foot'),
         b = at('toe');
-      sole(contact, a, b, this.root.position.y, Math.min(a.y - 0.096, b.y - 0.03) - this.root.position.y);
+      const floor = this.height?.(b.x, b.z, this.root.position.y) ?? this.root.position.y;
+      sole(contact, a, b, floor, Math.min(a.y - 0.096, b.y - 0.03) - floor);
     }
   }
   free() {
