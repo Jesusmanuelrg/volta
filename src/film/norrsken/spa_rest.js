@@ -32,6 +32,8 @@ async function bather(L, person, colour) {
       hero.face.dispose();
       hero.skel.dispose();
       hero.root.removeFromParent();
+      const { body } = hero.fabric;
+      for (const x of [body.map, body.normalMap, body]) x?.dispose();
     },
   };
 }
