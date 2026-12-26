@@ -43,7 +43,7 @@ export default {
       part('towel', { at: [55.3, FLOOR + 0.795, 13.6], size: [0.5, 0.15, 0.29], lean: -7, yaw: 3, dent: [0, -0.03, 0.1, 0.018] }),
       part('cup', { at: [55.52, LEDGE, 13.82], yaw: 12 }),
       part('phone', { at: [55.385, LEDGE, 13.81], to: [55.412, LEDGE, 13.812], yaw: 180, bright: 0.55, hum: HUM, seconds: 0.9 }),
-      part('swimmer', { at: [46.1, -5.74, 3.7], yaw: 205, from: OUT + 0.06, to: COUCH }),
+      part('swimmer', { at: [46.1, -5.74, 3.7], yaw: 205, from: OUT + 0.012, to: COUCH }),
       part('lamps', [
         { p: [56.5, -2.0, 12.4], at: FACE, colour: 0xffdcb6, k: 2.3, angle: 0.5, shade: 1 },
         { p: [54.6, -2.7, 13.9], at: FACE, colour: 0xffc98f, k: 1.2, angle: 0.6 },

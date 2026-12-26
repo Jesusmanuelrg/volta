@@ -35,8 +35,8 @@ vec3 place(mat4 back, vec2 u, float z) { vec4 q = back * vec4(vec3(u, z) * 2. - 
 bool wet(vec2 p) { for (int i = 0; i < 2; i++) { vec4 b = uBeds[i]; if (p.x > b.x && p.x < b.z && p.y > b.y && p.y < b.w) return true; } return false; }
 vec2 seen(mat4 view, vec3 p) { vec4 q = view * vec4(p, 1.); return q.xy / q.w * .5 + .5; }
 
-const vec3 DIMS = vec3(.20, .125, .105);
-const vec3 HAZE = vec3(.088, .110, .120);
+const vec3 DIMS = vec3(.165, .128, .092);
+const vec3 HAZE = vec3(.094, .108, .126);
 /** What is left of a colour behind so many metres of water. */
 vec3 through(vec3 c, float l) { return c * exp(-DIMS * l) + HAZE * (1. - exp(-l * .34)); }
 vec3 bathed(vec3 c, vec3 p, float strong) { float d = uWater - p.y; if (d < 0.) return c; float k = net(p.xz * 1.55 + p.y * vec2(.55, .35), uTime * .9), up = smoothstep(0., .18, d), lies = mix(.35, 1., smoothstep(.06, .02, p.y - uFloor)); return c * mix(1., mix(1., .74 + 1.6 * k, lies * strong), up); }
@@ -70,7 +70,7 @@ vec3 look(vec2 u) {
     if (uAir > .004) {
       vec2 a = (u - .5) * uAspect, e = vec2(-.008, .030); float t = uPlunged, here = cloud(a), k = smoothstep(.74 - uAir * .62, .86 - uAir * .56, here), lit = clamp(.62 + (here - cloud(a + e)) * 4.2, .20, 1.15);
       vec2 f = fizz(a * (1. + t * .7), 9., t * 2.4), g = fizz(a * (1. + t * .5) + 4., 21., t * 5.), m = fizz(a + 9., 47., t * 9.); float rim = f.x * .9 + g.x * .7 + m.x * .5, body = max(f.y * .30, max(g.y * .20, m.y * .12));
-      vec3 white = vec3(.88, .97, 1.) * (lit * (1. - body) + rim * .62); c = mix(c, white * 1.6, k * min(1., uAir * 2.6)); c += vec3(.80, .94, 1.) * (f.x + g.x * .7) * (1. - k) * min(1., uAir * uAir * 1.6) * .55;
+      vec3 white = vec3(.82, .95, 1.05) * (lit * (1. - body) + rim * .62); c = mix(c, white * 1.6, k * min(1., uAir * 2.6)); c += vec3(.80, .94, 1.) * (f.x + g.x * .7) * (1. - k) * min(1., uAir * uAir * 1.6) * .55;
     }
     return c;
   }
