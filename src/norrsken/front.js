@@ -59,6 +59,19 @@ export function nameplate(text, width, height, ink = '#fff6db') {
   return m;
 }
 
+/** Upright slats, step metres apart, with dark gaps that far off melt into their mean instead of flickering. */
+function slatted(color, step) {
+  const m = new THREE.MeshStandardMaterial({ color, roughness: 0.8 });
+  m.onBeforeCompile = s => {
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vSlat;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSlat = position.x;');
+    s.fragmentShader = s.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying float vSlat;')
+      .replace('#include <color_fragment>', `#include <color_fragment>\n{ float w = max(fwidth(vSlat) / ${step}, 1e-4), x = vSlat / ${step}; vec2 e = vec2(x + w * .5, x - w * .5), I = floor(e) * .16 + min(fract(e), .16); diffuseColor.rgb *= 1. - .88 * clamp((I.x - I.y) / w, 0., 1.); }`);
+  };
+  m.customProgramCacheKey = () => 'slats' + step;
+  return m;
+}
+
 /** One mesh a material out of everything in a group that stands still. */
 function merged(group) {
   const by = new Map();
@@ -70,6 +83,9 @@ function merged(group) {
   }
   for (const [material, parts] of by) group.add(new THREE.Mesh(mergeGeometries(parts), material));
 }
+
+/** Where the panes of the tall glass meet, as on the skin round it (src/models/norrsken_house.js). */
+const JOINTS = [17.1625, 19.2875, 21.4125];
 
 /** Everything of the window is drawn one after the other once the street stands: its outline, a clean ground behind it, the hall, then the door that stands half in it. */
 const ORDER = { outline: 40, ground: 41, hall: 42, door: 43 },
@@ -164,28 +180,19 @@ function build(streets) {
   group.name = 'Norrsken House Barcelona';
   group.position.set(x, streets.height(x, z), z);
   group.rotation.y = -FRAME.yaw;
-  const oak = new THREE.MeshStandardMaterial({ color: 0x805337, roughness: 0.8 }),
-    white = new THREE.MeshStandardMaterial({ color: 0xe4e6e1, roughness: 0.45 });
+  const oak = slatted(0x805337, 0.109),
+    steel = new THREE.MeshStandardMaterial({ color: 0x9a9890, roughness: 0.4 });
   const wall = new THREE.Group(),
     door = new THREE.Group();
-  box(wall, dark, 5.62, 1.2, 0.04, 6.76, 2.4, 0.18);
-  box(wall, dark, 7.25, 3.18, 0.04, 3.5, 1.56, 0.18);
-  box(wall, oak, 5.57, 1.17, 0.18, 6.56, 2.33, 0.09);
-  for (let i = 0; i < 60; i++) box(wall, dark, 2.34 + i * 0.109, 1.17, 0.23, 0.012, 2.34, 0.01);
-  WINDOW.ring.forEach((p, i) => {
-    const q = WINDOW.ring[(i + 1) % WINDOW.ring.length],
-      [w, h] = [Math.abs(p[0] - q[0]), Math.abs(p[1] - q[1])];
-    box(wall, white, (p[0] + q[0]) / 2 - revolve.x, (p[1] + q[1]) / 2, out / 2, w + 0.1, h + 0.1, out + 0.08);
-  });
-  for (let i = 0; i < 5; i++) {
-    const m = x1 - 1.64 * i,
-      foot = m < 19.8 ? 2.68 : 2.4;
-    if (m > x0 + 1.1) box(wall, white, m - revolve.x, (foot + top) / 2, out, 0.055, top - foot, 0.05);
-  }
-  for (const h of [2.66, 5.24, 7.86]) {
-    const from = h < 3.5 ? x0 : 16.3;
-    box(wall, white, (from + x1) / 2 - revolve.x, h, out, x1 - from, 0.05, 0.05);
-  }
+  box(wall, dark, 5.6, 1.2, 0.12, 6.72, 2.4, 0.16);
+  box(wall, oak, 5.57, 1.17, 0.2, 6.56, 2.33, 0.09);
+  const upright = (x, from, to, w) => box(wall, steel, x - revolve.x, (from + to) / 2, out, w, to - from, 0.06),
+    level = (y, from, to) => box(wall, steel, (from + to) / 2 - revolve.x, y, out, to - from, 0.045, 0.06);
+  for (const x of JOINTS) upright(x, x < 19.8 ? 2.68 : 2.4, top, 0.05);
+  upright(x0, 0.05, top, 0.07);
+  upright(19.85, 0.05, 2.4, 0.07);
+  upright(x1, 2.4, top, 0.07);
+  for (const y of [2.66, 4, 6.05, 7.9, 10.4, 11.7, 13.75]) if (y <= top) level(y, x0, x1);
   merged(wall);
   mesh(door, new THREE.CylinderGeometry(1.54, 1.54, 0.33, 48), metal, 0, 2.44, 0.29);
   mesh(door, new THREE.CylinderGeometry(1.49, 1.49, 0.03, 48), dark, 0, 0.02, 0.29);

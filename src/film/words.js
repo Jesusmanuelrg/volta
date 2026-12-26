@@ -4,6 +4,7 @@
 //   passed { text, under }  MISSION PASSED across the picture           stamp  { text, at }     HIRED, comes down hard and a little askew
 //   say    { text, who, under }  a spoken line at the foot of the picture, below it what it means    meter  { text }         the fare, top right
 //   title  { text, under }  the film's name and address                   hint   { key, text }  what a key would do now, as the game says it (.hint in src/style.css)
+//   dusk, place  see src/film/dusk.js
 // t and len in seconds of the shot; at: [across, down] from 0 to 1.
 import * as THREE from 'three';
 import { clamp } from '../data.js';
@@ -11,12 +12,13 @@ import { smooth } from './track.js';
 import { logo } from './tile.js';
 import { ANSWERS } from './answers.js';
 import { DIALOGUE } from './dialogue.js';
+import { DUSK } from './dusk.js';
 const NARROW = "'Archivo Narrow', 'Arial Narrow', sans-serif", ROUND = "Cabin, 'Gill Sans', 'Gill Sans Nova', Optima, sans-serif";
 /** 0 to 1 with a small swing past the end, in d seconds. */
 const spring = (t, d = .28) => { const u = clamp(t / d, 0, 1); return u >= 1 ? 1 : 1 - Math.exp(-5.5 * u) * Math.cos(7.5 * u) * (1 - u); };
 
 const DRAW = {
-  ...ANSWERS, ...DIALOGUE,
+  ...ANSWERS, ...DIALOGUE, ...DUSK,
   // PROTOTYPE 9a: the logo, what to do and where, over a shade that rises from the foot of the picture
   card(g, q, t, out, X) { const s = g.createLinearGradient(0, X(.5625 * .72), 0, X(.5625)); s.addColorStop(0, 'rgba(5, 8, 22, 0)'); s.addColorStop(.55, 'rgba(5, 8, 22, .62)'); s.addColorStop(1, 'rgba(5, 8, 22, .72)'); g.fillStyle = s; g.fillRect(0, X(.5625 * .72), X(1), X(.5625 * .28)); logo(g, X(.5), X(.5625 * q.top), X(q.high)); g.textAlign = 'center'; g.shadowColor = 'rgba(4, 7, 20, .8)'; g.shadowBlur = X(.006); g.font = `600 ${X(.0265)}px ${ROUND}`; g.letterSpacing = `${X(.0006)}px`; g.fillStyle = '#ffd98c'; g.fillText(q.say, X(.5), X(.5625 * .868)); g.font = `600 ${X(.034)}px ${ROUND}`; g.letterSpacing = `${X(.0014)}px`; g.fillStyle = '#fff'; g.fillText(q.text, X(.5), X(.5625 * .940)); },
   combo(g, q, t, out, X) { const k = spring(t), s = 1 + 1.4 * (1 - k); const [x, y] = q.at || [.5, .8]; g.translate(X(x), X(.5625 * y)); g.scale(s, s); g.rotate(-.035); g.globalAlpha *= clamp(t / .06, 0, 1); g.textAlign = 'center'; edged(g, q.text, 0, 0, X(.047), NARROW, '#ffd23f', X); if (q.times) { const j = spring(t - .18, .3); if (j > 0) { g.save(); g.translate(0, X(.047)); g.scale(2.2 - 1.2 * j, 2.2 - 1.2 * j); edged(g, `x${q.times}`, 0, 0, X(.04), NARROW, '#fff', X); g.restore(); } } },
@@ -34,7 +36,7 @@ function edged(g, s, x, y, size, font, fill, X) { g.font = `700 ${size}px ${font
 /** The sheet of glass before the lens on which the words stand. */
 export class Words {
   constructor(renderer) { this.r = renderer; this.c = document.createElement('canvas'); this.g = this.c.getContext('2d'); this.key = ''; }
-  async load(list = []) { this.list = list; this.key = ''; if (list.length) await Promise.all(['700 40px "Archivo Narrow"', '600 40px Cabin', '500 40px Cabin'].map(f => document.fonts.load(f).catch(() => {}))); }
+  async load(list = []) { this.list = list; this.key = ''; if (list.length) await Promise.all(['700 40px "Archivo Narrow"', '600 40px Cabin', '500 40px Cabin', '400 40px Anton'].map(f => document.fonts.load(f).catch(() => {}))); }
   /** The words at time t for a picture of w x h, over the display of the game if the shot has it; null when there is neither. */
   at(t, w, h, hud) {
     const on = (this.list || []).filter(q => t >= q.t - 1e-6 && t < q.t + (q.len ?? 1.2)); if (!on.length && !hud) return null; const { c, g } = this; if (c.width !== w || c.height !== h) { c.width = w; c.height = h; this.t?.dispose(); this.t = null; }

@@ -30,12 +30,12 @@ export function vista({ levels, library, lightOf, airOf, tell = {} }) {
     for (let i = 0; i < B.i.length; i += 3) {
       const T = [B.i[i], B.i[i + 1], B.i[i + 2]],
         P = T.map(k => [B.p[k * 3], B.p[k * 3 + 1], B.p[k * 3 + 2]]);
-      if (P.every(p => p[0] > 40) || P.every(p => p[1] > 13) || P.every(p => door(...p))) continue;
+      if (P.every(p => p[0] > 40) || P.every(p => p[1] > 15.7) || P.every(p => door(...p))) continue;
       pos.push(...P.flat());
       from.push([a, i, null]);
     }
     for (const q of l.things) {
-      if (q.x > 34 || q.y > 12) continue;
+      if (q.x > 34 || q.y > 14) continue;
       const T = library[q.name],
         c = Math.cos(q.yaw),
         s = Math.sin(q.yaw);
