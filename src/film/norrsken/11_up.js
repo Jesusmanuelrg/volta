@@ -9,17 +9,18 @@ const { beats } = row('up'),
 const GO = 0.2723,
   RISE = 0.17273,
   tread = n => (n < 0 ? [50.52 + GO * (n + 0.5), 4.1] : n < 11 ? [50.52 + GO * (n + 0.5), 4.1 + RISE * (n + 1)] : n < 15 ? [53.52 + (n - 10.6) * 0.27, 6.0] : n < 26 ? [54.515 + GO * (n - 14.5), 6.0 + RISE * (n - 14)] : [57.51 + 0.36 * (n - 25.6), 7.9]);
-const falls = (from, first, n, by) => Array.from({ length: n }, (_, i) => { const [x, y] = tread(first + i * by); return [from + i * STEP, x + 0.03, y, MIDDLE]; });
+const falls = (from, first, n, by) => Array.from({ length: n }, (_, i) => { const [x, y] = tread(first + i * by); return [from + i * STEP, x - 0.02, y, MIDDLE]; });
 const climbing = async s => (await import('../climb.js')).climb([
-  { from: -1, yaw: 90, cycle: STEP, falls: falls(-0.6, 0, 7, 2) },
+  { from: -1, yaw: 90, cycle: STEP, falls: falls(-0.6, 3, 7, 2) },
   { from: BEAT, yaw: 90, cycle: STEP, falls: falls(0, 15, 9, 2) },
+  { from: SIGN, yaw: 304, walk: t => [74.95 - 0.55 * (t - SIGN), 7.9, 3.42 - 0.37 * (t - SIGN)] },
 ])(s);
 export default {
   id: 'up', file: '11_up', beats, set: 'house', grain: 0.6, look: LOOK,
-  cam: { hand: 0.5, f: 0, close: 0.05, keys: [{ t: 0, p: [52.0, 5.0, 14.3], look: [51.7, 4.95, 11.7], mm: 34 }, { t: BEAT, p: [53.0, 5.5, 14.2], look: [52.8, 5.55, 11.7], mm: 34 }] },
+  cam: { hand: 0.35, f: 0, close: 0.05, keys: [{ t: 0, p: [53.0, 6.52, 13.32], look: [52.02, 5.12, 11.72], mm: 32 }, { t: BEAT, p: [53.85, 7.0, 13.32], look: [53.08, 5.8, 11.72], mm: 32 }] },
   cuts: [
-    { t: BEAT, cam: { hand: 0.5, f: 0, close: 0.05, keys: [{ t: 0, p: [59.7, 9.2, 13.3], look: [56.3, 8.3, 11.7], mm: 26 }, { t: BEAT, p: [60.3, 9.35, 13.1], look: [57.6, 9.1, 11.75], mm: 28 }] } },
-    { t: SIGN, cam: { hand: 0.4, f: 0, close: 0.05, keys: [{ t: 0, p: [65.6, 9.5, 4.0], look: [74, 9.45, 1.1], mm: 27 }, { t: BEAT, p: [67.2, 9.5, 3.5], look: [74, 9.5, 1.0], mm: 29 }] } },
+    { t: BEAT, cam: { hand: 0.5, f: 0, close: 0.05, keys: [{ t: 0, p: [59.2, 9.3, 12.1], look: [55.6, 7.75, 11.76], mm: 34 }, { t: BEAT, p: [60.1, 9.42, 12.1], look: [57.4, 9.05, 11.78], mm: 34 }] } },
+    { t: SIGN, cam: { hand: 0.4, f: 0, close: 0.05, keys: [{ t: 0, p: [76.3, 9.5, 4.02], look: [71.9, 9.62, 0.6], mm: 25 }, { t: BEAT, p: [75.7, 9.5, 3.72], look: [71.9, 9.66, 0.6], mm: 26 }] } },
   ],
   play: {
     hour: MORNING, floor: 2, floors: [1, 2], crowd: { share: 1.2, take: 2 },

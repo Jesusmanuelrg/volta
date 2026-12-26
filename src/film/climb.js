@@ -1,10 +1,10 @@
 // Rosie on an open stair of Norrsken House: for a shot's `build` in the stage `house`. The falls of her feet are written down, and body, knees and arms follow from them, so each sole stands still on its tread until it is lifted.
 import * as THREE from 'three';
 import { solve } from '../hero/acts.js';
-import { plant } from '../play/gait.js';
+import { plant, strideOf } from '../play/gait.js';
 import { smooth, smoother } from './track.js';
 
-/** falls: [[second, x, y, z], ...], one foot after the other, the left one first: where the ball of the foot comes down. yaw: where she faces, degrees; cycle: seconds between two falls; from, to: seconds of this stretch. Several stretches follow one another. */
+/** falls: [[second, x, y, z], ...], one foot after the other, the left one first: where the ball of the foot comes down. yaw: where she faces, degrees; cycle: seconds between two falls; from, to: seconds of this stretch. Several stretches follow one another; one with `walk`: t -> [x, y, z] instead of falls is on an even floor. */
 export const climb = (stretches, name = 'rosie') => async ({ named }) => {
   const p = named.get(name),
     of = t => stretches.findLast(s => t >= s.from) ?? stretches[0],
@@ -17,13 +17,14 @@ export const climb = (stretches, name = 'rosie') => async ({ named }) => {
   };
   p.where = t => {
     const s = of(t),
-      a = (s.yaw * Math.PI) / 180,
       h = 0.02,
-      vx = (line(s, t + h, 1) - line(s, t - h, 1)) / 2 / h,
-      vz = (line(s, t + h, 3) - line(s, t - h, 3)) / 2 / h;
-    return { x: line(s, t, 1), y: line(s, t, 2), z: line(s, t, 3), yaw: a, v: Math.hypot(vx, vz), s: 0 };
+      go = s.walk ?? (u => [1, 2, 3].map(k => line(s, u, k))),
+      [x, y, z] = go(t),
+      a = go(t - h),
+      b = go(t + h);
+    return { x, y, z, yaw: (s.yaw * Math.PI) / 180, v: Math.hypot(b[0] - a[0], b[2] - a[2]) / 2 / h, s: 0 };
   };
-  p.gone = t => { const s = of(t); return (t - s.falls[0][0]) / s.cycle / 2 + (s.phase ?? 0.5); };
+  p.gone = t => { const s = of(t); return s.walk ? ((t - s.from) * p.where(t).v) / strideOf(p.where(t).v) : (t - s.falls[0][0]) / s.cycle / 2 + (s.phase ?? 0.5); };
   function foot(s, k, t, at) {
     const { falls: F, cycle, yaw } = s,
       a = (yaw * Math.PI) / 180,
@@ -48,7 +49,7 @@ export const climb = (stretches, name = 'rosie') => async ({ named }) => {
       const s = of(t),
         at = p.where(t),
         P = p.P;
-      if (s.falls.length < 3) return;
+      if (s.walk) return;
       P.footL = foot(s, 0, t, at);
       P.footR = foot(s, 1, t, at);
       P.hip.y += (s.up ?? 0.02) - 0.03 * Math.abs(Math.cos(((t - s.falls[0][0]) / s.cycle) * Math.PI));

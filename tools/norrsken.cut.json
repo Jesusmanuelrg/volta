@@ -75,10 +75,12 @@
     {
      "id": "f1",
      "who": "Nuria",
-     "at": 1.1,
-     "most": 4.2,
+     "at": 0.72,
+     "most": 4.7,
      "words": "Got a minute? We’re trying to work out how a bakery ordered a month’s worth of croissants.",
-     "how": "norrsken/people-lines.js, line remotely, cut before \"before breakfast\""
+     "clip": "f043164ca186986d",
+     "keep": 4.665,
+     "how": "norrsken/people-lines.js, line remotely, cut before \"before breakfast\"; begins off the picture, on her voice Rosie turns"
     }
    ]
   },

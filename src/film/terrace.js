@@ -14,7 +14,7 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z),
 let kept = null;
 const roof = () => (kept ??= load().then(house => ({ house, daylight: new Daylight(house) })));
 
-/** o: { sun: [bearing, height] in degrees, as the shot's own; light: { day, lamp, sun, glow, room }: how bright, each a value or [[t, value], ...]; people, things: as in guests.js; lead: Rosie, as in the stage `house` }. */
+/** o: { sun: [bearing, height] in degrees, as the shot's own; light: { day, lamp, sun, glow, room }: how bright, each a value or [[t, value], ...]; people, things: as in guests.js; lamps: [{ at, to, k: how strong, a value or [[t, value], ...], angle, color }, ...], film lamps for the faces; lead: Rosie, as in the stage `house` }. */
 export async function terrace(L, o) {
   const { house, daylight } = await roof(),
     root = new THREE.Group(),
@@ -43,6 +43,14 @@ export async function terrace(L, o) {
   if (lead) { root.add(lead.root); named.set('rosie', lead); }
   const T = await troupe(o.people ?? [], o.things ?? [], { renderer: L.renderer, scene: root, named, frame });
   root.add(T.root);
+  const lamps = (o.lamps ?? []).map(q => {
+    const s = new THREE.SpotLight(q.color ?? 0xffd9b0, 1, 0, q.angle ?? 0.5, 1, 2);
+    root.add(s, s.target);
+    s.position.set(...frame.at(q.at));
+    s.target.position.set(...frame.at(q.to));
+    for (const v of [s.position, s.target.position]) v.y += H(v.x, v.z);
+    return { s, k: track(q.k) };
+  });
   const light = Object.fromEntries(Object.entries({ day: [1, 0.9, 0.85], lamp: 1, sun: [5, 3, 1.4], glow: 1.1, room: 0.5, ...o.light }).map(([k, v]) => [k, track(v)])),
     eye = new THREE.PerspectiveCamera(),
     spot = who => (Array.isArray(who) ? V(...frame.at(who)) : V(...frame.at([0, 0, 0])));
@@ -56,6 +64,7 @@ export async function terrace(L, o) {
     HOUSE.uLamp.value = light.lamp(t);
     HOUSE.uGlow.value = light.glow(t);
     HOUSE.uRoom.value = light.room(t);
+    for (const { s, k } of lamps) s.intensity = k(t);
     lead?.set(t, spot, eye.position);
     T.tick(t, eye.position);
   };
