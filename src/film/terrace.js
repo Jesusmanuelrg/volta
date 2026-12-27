@@ -14,13 +14,38 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z),
 let kept = null;
 const roof = () => (kept ??= load().then(house => ({ house, daylight: new Daylight(house) })));
 
+/** The house in the town has a plain roof of its own (src/models/_norrsken_roof.js) with the same things at the same places. While a shot shows this one, a hole the size of a box is cut there into the materials of that house; its other half keeps its roof. ground: the height of the house in the town. Gives back what undoes it. */
+function hole(L, ground) {
+  const [c, s] = [Math.cos(FRAME.yaw), Math.sin(FRAME.yaw)],
+    side = (nx, nz, x, z) => { const [a, b] = toWorld(x, z); return new THREE.Plane().setFromNormalAndCoplanarPoint(V(nx * c - nz * s, 0, nx * s + nz * c), V(a, 0, b)); },
+    planes = [side(-1, 0, 1.1, 0), side(1, 0, 101, 0), side(0, -1, 0, -0.5), side(0, 1, 0, 27.6), new THREE.Plane(V(0, -1, 0), ground + 19.505), new THREE.Plane(V(0, 1, 0), -ground - 25)],
+    had = new Map(),
+    was = L.renderer.localClippingEnabled,
+    mark = L.world.marks.find(m => m.id === 'norrsken_house');
+  if (!mark?.near) throw new Error('film terrace: the house does not stand in the town; let the camera see it, or raise marks.max');
+  mark.near.traverse(o => {
+    for (const m of [].concat(o.material ?? [])) {
+      if (m.isShaderMaterial || had.has(m)) continue;
+      had.set(m, [m.clippingPlanes, m.clipIntersection, m.clipShadows]);
+      Object.assign(m, { clippingPlanes: planes, clipIntersection: true, clipShadows: true });
+    }
+  });
+  L.renderer.localClippingEnabled = true;
+  return () => {
+    for (const [m, [a, b, d]] of had) Object.assign(m, { clippingPlanes: a, clipIntersection: b, clipShadows: d });
+    L.renderer.localClippingEnabled = was;
+  };
+}
+
 /** o: { sun: [bearing, height] in degrees, as the shot's own; light: { day, lamp, sun, glow, room }: how bright, each a value or [[t, value], ...]; people, things: as in guests.js; lamps: [{ at, to, k: how strong, a value or [[t, value], ...], angle, color }, ...], film lamps for the faces; lead: Rosie, as in the stage `house` }. */
 export async function terrace(L, o) {
   const { house, daylight } = await roof(),
     root = new THREE.Group(),
     [ox, oz] = [FRAME.x, FRAME.z],
-    /** A hair over the bare roof of the house in the town, which lies at the same height. */
-    up = H(ox, oz) + L.streets.height(ox, oz) + 0.015,
+    /** Up: a hair over the bare roof of the house in the town, which lies at the same height. */
+    ground = H(ox, oz) + L.streets.height(ox, oz),
+    up = ground + 0.015,
+    mend = hole(L, ground),
     was = Object.fromEntries(['uDay', 'uLamp', 'uGlow', 'uRoom', 'uSunC', 'uSun', 'uShadeOn', 'tShade', 'uTime'].map(k => [k, HOUSE[k].value?.clone && k !== 'tShade' ? HOUSE[k].value.clone() : HOUSE[k].value]));
   const [az, el] = o.sun.map(v => v * RAD),
     d = V(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el)),
@@ -70,6 +95,7 @@ export async function terrace(L, o) {
     T.tick(t, eye.position);
   };
   root.dispose = () => {
+    mend();
     T.free();
     lead?.free();
     house.group.removeFromParent();
