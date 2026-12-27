@@ -1,7 +1,7 @@
 // Every surface is drawn here at start-up, so the street is never bare. Photographs of real asphalt, flagstones,
 // brick, stone, lawn, gravel and bark (public/data/tx-*.webp) then take the place of the drawings as they arrive.
 import * as THREE from 'three';
-import { drop } from './lean.js';
+import { drop, phone } from './lean.js';
 import { hash, clamp, lerp } from './data.js'; import { SURFACES, SIZE } from './surfaces.js';
 
 const NS = 256, noise = new Float32Array(NS * NS);
@@ -29,16 +29,17 @@ export function relief(H, size, bump) {
   const n = new Uint8Array(size * size * 4);
   const m = size - 1;
   for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
-    const dx = (H[y * size + ((x + 1) & m)] - H[y * size + ((x - 1) & m)]) * bump, dy = (H[((y + 1) & m) * size + x] - H[((y - 1) & m) * size + x]) * bump, l = 1 / Math.hypot(dx, dy, 1), i = (y * size + x) * 4;
+    const dx = (H[y * size + ((x + 1) & m)] - H[y * size + ((x - 1) & m)]) * bump, dy = (H[((y + 1) & m) * size + x] - H[((y - 1) & m) * size + x]) * bump, l = 1 / Math.sqrt(dx * dx + dy * dy + 1), i = (y * size + x) * 4;
     n[i] = (-dx * l * .5 + .5) * 255; n[i + 1] = (-dy * l * .5 + .5) * 255; n[i + 2] = (l * .5 + .5) * 255; n[i + 3] = clamp(H[y * size + x], 0, 1) * 255;
   }
   return n;
 }
-// fn(x, y, out) writes [r, g, b, a, height]; returns colour and normal maps
+// fn(x, y, out) writes [r, g, b, a, height]; returns colour and normal maps. A phone takes every second dot: a quarter of the room and of the work, the same pattern.
 function surface(size, fn, bump = 2, srgb = true) {
+  const k = phone ? 2 : 1; size /= k; bump /= k;
   const c = new Uint8Array(size * size * 4), H = new Float32Array(size * size), o = [0, 0, 0, 1, 0];
   for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
-    o[3] = 1; fn(x, y, o); const i = (y * size + x) * 4;
+    o[3] = 1; fn(x * k, y * k, o); const i = (y * size + x) * 4;
     c[i] = clamp(o[0], 0, 1) * 255; c[i + 1] = clamp(o[1], 0, 1) * 255; c[i + 2] = clamp(o[2], 0, 1) * 255; c[i + 3] = clamp(o[3], 0, 1) * 255; H[y * size + x] = o[4];
   }
   return { map: finish(c, size, size, srgb), normal: finish(relief(H, size, bump), size, size, false) };

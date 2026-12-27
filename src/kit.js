@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as S from './shapes.js';
-import { phone } from './lean.js';
+import { phone, release } from './lean.js'; export { release };
 import { U, hash, clamp, lerp } from './data.js';
 import { surfaceTexture, streetTexture } from './textures.js'; import { layerOf, sizeOf } from './surfaces.js';
 import { H, stance, sink } from './land.js';
@@ -256,7 +256,7 @@ export function decal(geo, w, h, draw, o = {}) {
     const c = document.createElement('canvas'), scale = phone && w * h >= 512 * 1024 ? .5 : 1;
     c.width = Math.ceil(w * scale); c.height = Math.ceil(h * scale);
     const g = c.getContext('2d'); g.scale(c.width / w, c.height / h); draw(g, w, h);
-    m = sign(c, o); if (key) texCache.set(key, m);
+    m = sign(c, o); release(m.map); if (key) texCache.set(key, m);
   }
   return { geo, mat: m };
 }

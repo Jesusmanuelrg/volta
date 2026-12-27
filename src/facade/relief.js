@@ -1,7 +1,7 @@
 // Real mouldings laid over the walls near the rider: sills, cornices, door cases, shopfronts, railings, chimneys.
 // Parts are built once and stamped into one mesh per 32 m square, so thirty styles cost no more draw calls than one.
 // With distance everything small sinks back into the wall, where the shader has already painted it; nothing pops.
-import * as THREE from 'three';
+import * as THREE from 'three'; import { phone } from '../lean.js';
 import { WORN, BOARD } from './shops.js';
 import { FIT as K } from './fit.js';
 import { U, project } from '../data.js';
@@ -125,7 +125,7 @@ export const MOULD = { // ready-made profiles: out from the wall, up from the ba
 /** How far the mouldings close by and the big ones farther off are drawn, for the shader; and how many samples a dot has. */
 const REACH = new THREE.Vector3(NEAR0, FAR0, 4);
 export class Relief {
-  constructor(scene, T, signTex, styles) { this.scene = scene; this.styles = styles; this.mat = reliefMat(T, signTex); this.cells = null; this.maps = new Map(); /* one map of squares for each cell of the window */ this.group = new THREE.Group(); this.group.name = 'relief'; scene.add(this.group); this.job = null; this.last = null; this.on = true; this.tris = 0; this.k = 1; /* the film looks farther, and by near0 as far on every screen */ this.dots = FINE; this.samples = 4; /* how many dots a metre covers at one metre: on a coarse screen the small things are lost sooner */ this.stores = new Stores(scene);
+  constructor(scene, T, signTex, styles) { this.scene = scene; this.styles = styles; this.mat = reliefMat(T, signTex); this.cells = null; this.maps = new Map(); /* one map of squares for each cell of the window */ this.group = new THREE.Group(); this.group.name = 'relief'; scene.add(this.group); this.job = null; this.last = null; this.on = true; this.tris = 0; this.k = phone ? .6 : 1; /* the film looks farther, and by near0 as far on every screen */ this.dots = FINE; this.samples = 4; /* how many dots a metre covers at one metre: on a coarse screen the small things are lost sooner */ this.stores = new Stores(scene);
     const g = new THREE.BufferGeometry(); this.shape(g, new Int16Array(12), new Uint8Array(36), new Uint16Array([0, 1, 2])); const m = this.seed = new THREE.Mesh(g, this.mat); m.castShadow = m.receiveShadow = true; m.customDepthMaterial = baseDepth(); m.visible = false; m.name = 'relief-seed'; g.boundingSphere = new THREE.Sphere(); scene.add(m); } // so that main's warm() compiles the material
   shape(g, p, b, ix) { const P = new THREE.InterleavedBuffer(p, 4), B = new THREE.InterleavedBuffer(new Int8Array(b.buffer), 12); g.setAttribute('position', new THREE.InterleavedBufferAttribute(P, 3, 0)); g.setAttribute('aD', new THREE.InterleavedBufferAttribute(P, 1, 3)); g.setAttribute('normal', new THREE.InterleavedBufferAttribute(B, 3, 0, true)); g.setAttribute('aI', new THREE.InterleavedBufferAttribute(B, 1, 3)); g.setAttribute('aC', new THREE.InterleavedBufferAttribute(B, 4, 4)); g.setAttribute('aM', new THREE.InterleavedBufferAttribute(B, 4, 8)); g.setIndex(new THREE.BufferAttribute(ix, 1)); const drop = function () { this.array = new this.array.constructor(0); }; P.onUpload(drop); B.onUpload(drop); g.index.onUpload(drop); }
   /** From now on fronts belong to cell c. */

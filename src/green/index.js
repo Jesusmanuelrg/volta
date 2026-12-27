@@ -10,6 +10,7 @@ import * as P from './place.js';
 import { Wild, TILE } from './wild.js';
 import { Woods, loadWoods, groundAt, treesNear, KIND } from './woods.js';
 import { CELL, cellOf, unpackTrees, unpackPlants } from '../pack.js';
+import { phone } from '../lean.js';
 
 export class Greenery {
   constructor(props) { this.p = props; this.scene = props.scene; this.s = props.s; this.forest = new Forest(this.scene); }
@@ -18,10 +19,10 @@ export class Greenery {
   /** Everything place.js works out. tools/bake.mjs saves it. */
   layout(c, trees, L) { const { s } = this, pond = new Grid(20); for (const q of [c, ...(c.around || [])]) { const E = q.pack.lines('pondedge'); for (let i = 0; i < E.n; i++) { const p = E.of(i); for (let k = 0; k < p.length; k += 2) { const o = [p[k], p[k + 1]]; pond.add(o, o[0], o[1], o[0], o[1]); } } } const wet = (x, z) => { for (const q of pond.near(x, z, 8)) if (Math.hypot(q[0] - x, q[1] - z) < 8) return true; return false; }; return { trees: P.trees(c.K.tree, s, wet), ...(L ? { plants: P.plants(s, trees, L, wet, c) } : {}) }; }
   async build(say) {
-    await Promise.all([load(), loadWoods().catch(e => console.error('woods: ' + e.message))]); const F = this.forest, kinds = this.kinds = [];
+    await Promise.all([load(), phone ? null : loadWoods().catch(e => console.error('woods: ' + e.message))]); /* a phone leaves the woods of Collserola out, with their wild plants: the map alone is two pictures of 26 MB while it is read, and none of their kinds would be placed */ const F = this.forest, kinds = this.kinds = [];
     for (const k of P.KINDS) { const [id, v] = k.split('/'); if (!CAT[id]) { kinds.push(null); continue; } kinds.push(F.add(id, CAT[id])[+v]); if (kinds.length % 3 === 0) { say?.(); await new Promise(r => setTimeout(r)); } }
     this.pot = F.add('tree_pit', CAT.tree_pit); this.more = P.PLANTS.map(k => { const [id, v] = k.split('/'); return F.add(id, CAT[id])[+v]; }); this.drift = F.add('leaf_drift', CAT.leaf_drift); say?.();
-    { const k = id => F.add(id, CAT[id]), pine = k('aleppo_pine'), oak = k('wood_oak'), bush = k('arbutus'); F.woods = this.woods = new Woods(F, this.s, this.scene); F.dress({ [KIND.pine]: pine, [KIND.oak]: oak, [KIND.broadleaf]: k('nettle_tree'), [KIND.cypress]: k('cypress'), [KIND.olive]: k('olive_tree'), [KIND.arbutus]: bush }, k('scrub')); this.woods.wild = new Wild(this.woods, { grass: k('wild_grass'), shrub: k('garrigue'), agave: k('agave'), pear: k('prickly_pear'), stones: k('hill_stones') }); this.scene.userData.canopy = this.woods.canopy; say?.(); } // every kind is grown now, never while riding
+    { const k = id => phone ? F.add('nettle_tree', CAT.nettle_tree) : F.add(id, CAT[id]), pine = k('aleppo_pine'), oak = k('wood_oak'), bush = k('arbutus'); F.woods = this.woods = new Woods(F, this.s, this.scene); F.dress({ [KIND.pine]: pine, [KIND.oak]: oak, [KIND.broadleaf]: k('nettle_tree'), [KIND.cypress]: k('cypress'), [KIND.olive]: k('olive_tree'), [KIND.arbutus]: bush }, k('scrub')); this.woods.wild = new Wild(this.woods, { grass: k('wild_grass'), shrub: k('garrigue'), agave: k('agave'), pear: k('prickly_pear'), stones: k('hill_stones') }); this.scene.userData.canopy = this.woods.canopy; say?.(); } // every kind is grown now, never while riding
     this.lawn = new Lawn(this.s, (geo, max, name) => { const c = new Copies(this.scene, geo, geo.userData.a, max, name); c.m.castShadow = false; return c; }); this.show(); return this;
   }
   *add(c) {

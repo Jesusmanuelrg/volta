@@ -17,6 +17,9 @@ export function shed(g) {
   if (!g || g.userData.shed || Object.values(g.attributes).some(a => a.usage === THREE.DynamicDrawUsage)) return g; g.userData.shed = true; if (Object.values(g.attributes).some(a => !a.array) || (g.index && !g.index.array)) return g; if (!g.boundingSphere) g.computeBoundingSphere(); if (!g.boundingBox) g.computeBoundingBox();
   g.userData.solid ??= keep(g); for (const a of [...Object.values(g.attributes), g.index]) if (a && a.isBufferAttribute && !a.isInstancedBufferAttribute && !a.isInterleavedBufferAttribute && a.usage === THREE.StaticDrawUsage) a.onUpload(gone); return g;
 }
+const keepAll = typeof location === 'object' && /[?&](film|keep)/.test(location.search);
+/** On a phone, lets go of a canvas painted once as soon as its picture is on the graphics card; src/squeeze.js finds its size in userData.size. Only for a canvas nobody paints again: a later needsUpdate would send a picture of one dot. */
+export function release(t) { if (!phone || keepAll || !/Canvas/.test(t?.image?.constructor?.name)) return t; const was = t.onUpdate; t.onUpdate = x => { was?.(x); const c = t.image; t.userData.size ??= [c.width, c.height]; c.width = c.height = 1; t.onUpdate = was; }; return t; }
 /** The same for a picture made of plain numbers. It may be given new numbers later; those are let go too. */
 export function drop(t) { t.onUpdate = () => { if (t.image?.data) t.image.data = null; if (t.mipmaps?.length) t.mipmaps = []; }; return t; }
 /** Everything in the scene that stands still. */
@@ -26,9 +29,11 @@ export function shedAll(root) {
     shed(o.geometry); });
 }
 let flat;
-/** Sends shapes to the graphics card now, in one invisible draw, so that loading never holds all of them at once. */
+/** Sends shapes and their pictures to the graphics card now, in one invisible draw, so that loading never holds all of them at once. */
 export function send(renderer, scene, camera, roots) {
   const T = new THREE.WebGLRenderTarget(1, 1), t = renderer.getRenderTarget(), s = renderer.shadowMap.autoUpdate, vis = [], cull = [], keep = scene.children.map(o => [o, o.visible]); flat ??= new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
-  for (const o of scene.children) if (!roots.includes(o)) o.visible = false; for (const r of roots) { shedAll(r); r.traverse(o => { vis.push([o, o.visible]); o.visible = true; if (o.frustumCulled) { cull.push(o); o.frustumCulled = false; } }); }
+  const pictures = new Set(), look = v => { for (const t of [v].flat()) if (t?.isTexture && !t.isRenderTargetTexture && !t.isVideoTexture) pictures.add(t); };
+  for (const o of scene.children) if (!roots.includes(o)) o.visible = false; for (const r of roots) { shedAll(r); r.traverse(o => { vis.push([o, o.visible]); o.visible = true; if (o.frustumCulled) { cull.push(o); o.frustumCulled = false; } for (const m of [o.material].flat()) if (m) { for (const v of Object.values(m)) look(v); for (const u of Object.values(m.uniforms || {})) look(u?.value); } }); }
+  for (const t of pictures) if (t.version > 0 && !renderer.properties.get(t).__webglInit) renderer.initTexture(t);
   renderer.shadowMap.autoUpdate = false; scene.overrideMaterial = flat; try { renderer.setRenderTarget(T); renderer.render(scene, camera); } finally { scene.overrideMaterial = null; renderer.setRenderTarget(t); renderer.shadowMap.autoUpdate = s; for (const o of cull) o.frustumCulled = true; for (const [o, v] of vis) o.visible = v; for (const [o, v] of keep) o.visible = v; T.dispose(); }
 }
