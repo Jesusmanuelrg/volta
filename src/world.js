@@ -7,7 +7,7 @@ import { U, project } from './data.js';
 import { Grid } from './streets.js';
 import { HIDDEN } from './hidden.js';
 import { terminalPolygons } from './harbour/terminals/footprints.js';
-import { shedAll } from './lean.js';
+import { shedAll, phone } from './lean.js';
 import { whole } from './land.js';
 import * as masons from './mason.js';
 import { slim, pack } from './slim.js'; export { pack };
@@ -17,7 +17,7 @@ const cache = new Map();
 /** A finished model, near (0) or far (1). `small` merges it for crowds. */
 export function model(id, detail = 0, small = true) { const k = id + detail + small; if (!cache.has(k)) cache.set(k, !CAT[id] ? Promise.resolve(null) : (!small && !detail && CAT[id].meta?.kind === 'landmark' ? masons.near(id, CAT[id].meta, materials()).then(c => c || compile(CAT[id], detail, rest)) : compile(CAT[id], detail, !small && !detail ? rest : null)).then(async c => { if (detail === 1 && !small) masons.far(id, c); if (small) return pack(c); for (const p of c.list) { if (p.slot !== 'extra') slim(p.geo); else p.geo.boundingSphere ?? p.geo.computeBoundingSphere(); if (!detail && p.geo.attributes.position.count > 20000) await rest(); } return c; }).catch(e => { if (e.message === 'later') { cache.delete(k); return 'later'; } console.error('model ' + id + ': ' + e.message); return null; })); return cache.get(k); }
 /** Starts on the skyline before the map has arrived; World.build then finds the shapes ready made. */
-export async function early() { LAZY.on = true; for (const m of landmarks()) { await model(m.meta.id, 1, false); await new Promise(r => setTimeout(r)); } }
+export async function early() { LAZY.on = true; for (const m of landmarks()) { if (!skyline(m)) continue; await model(m.meta.id, 1, false); await new Promise(r => setTimeout(r)); } }
 /** After loading: the crowds have what they need, and what is asked for later is built afresh. */
 export const forget = () => cache.clear();
 /** One detailed model that shares nothing with the city, for the album's own little stage. */
@@ -26,6 +26,8 @@ export const has = id => !!CAT[id];
 /** The city's own skyline: their far version stands from anywhere in the city until the near one takes over. The others go when they are too small to tell. */
 const ALWAYS = new Set(['colom', 'sagrada_familia', 'torre_glories', 'hotel_w', 'hotel_arts', 'torre_mapfre', 'tibidabo_temple', 'torre_collserola', 'palau_nacional', 'castell_montjuic', 'norrsken_house']);
 export const landmarks = () => Object.values(CAT).filter(m => m.meta?.kind === 'landmark' && m.meta.at);
+/** A phone builds the far version only of the skyline; every other landmark stands up when one comes near it, as a lazy one does. */
+const skyline = m => !phone || ALWAYS.has(m.meta.id);
 const inside = (P, x, z) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [ax, az] = P[i], [bx, bz] = P[j]; if (az > z !== bz > z && x < (bx - ax) * (z - az) / (bz - az) + ax) c = !c; } return c; };
 /** The outlines of [x, z] in game metres that landmarks cover, wherever they stand: { P, x0, x1, z0, z1 }. */
 export function footprints(marks) {
@@ -76,7 +78,7 @@ export class World {
   async build(say) {
     const L = landmarks(), slots = new Map(); let i = 0; LAZY.on = true;
     for (const m of L) {
-      const [x, z] = project(...m.meta.at), c = await model(m.meta.id, 1, false); i++; const y = levelOf(m.meta), q = { id: m.meta.id, meta: m.meta, x, y, z, near: null, far: null, ids: [], r: 12, h: 12 };
+      const [x, z] = project(...m.meta.at), c = skyline(m) ? await model(m.meta.id, 1, false) : 'later'; i++; const y = levelOf(m.meta), q = { id: m.meta.id, meta: m.meta, x, y, z, near: null, far: null, ids: [], r: 12, h: 12 };
       if (c && c !== 'later') { const M = new THREE.Matrix4().makeTranslation(x, y, z), box = new THREE.Box3(), rest = { ...c, list: [] }; for (const p of c.list) { p.geo.boundingBox ?? p.geo.computeBoundingBox(); if (p.joint === 'root') box.union(p.geo.boundingBox); if (p.joint === 'root' && p.slot !== 'extra') { if (!slots.has(p.slot)) slots.set(p.slot, []); slots.get(p.slot).push([p, M, q]); } else rest.list.push(p); } if (rest.list.length) { q.far = whole(single(rest)); q.far.position.set(x, y, z); fix(q.far, c); this.scene.add(q.far); { const J = new THREE.Vector3(x, y, z), B = new THREE.Box3(); q.far.traverse(o => { if (!o.isMesh || !o.geometry.attributes.position) return; let e = o, M = new THREE.Matrix4(); while (e && e !== q.far.parent) { e.updateMatrix(); M.premultiply(e.matrix); e = e.parent; } o.geometry.boundingBox ?? o.geometry.computeBoundingBox(); B.copy(o.geometry.boundingBox).applyMatrix4(M).translate(J.clone().negate()); if (Number.isFinite(B.min.x)) box.union(B); }); } /* what hangs on a joint counts too: how far it is seen goes by its size */ } if (!box.isEmpty()) { const s = box.getSize(new THREE.Vector3()), e = box.getCenter(new THREE.Vector3()); q.cx = x + e.x; q.cz = z + e.z; q.r = Math.hypot(s.x, s.z) / 2; q.h = box.max.y; } }
       else q.lazy = true; q.cx ??= x; q.cz ??= z; q.reach = q.lazy ? 330 : Math.max(200, Math.min(620, q.r * 1.4 + q.h * 1.4)); q.sight = ALWAYS.has(q.id) ? Infinity : 420 + q.h * 28 + q.r * 5; this.marks.push(q);
       for (const ring of m.meta.solid || []) for (let j = 0; j < ring.length; j++) { const a = ring[j], b = ring[(j + 1) % ring.length]; this.s.wall(a[0] + x, a[1] + z, b[0] + x, b[1] + z); } if (i % 3 === 0) { say?.(i / L.length); await new Promise(r => setTimeout(r)); }

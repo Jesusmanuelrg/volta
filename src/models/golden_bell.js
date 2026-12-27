@@ -31,7 +31,7 @@ function engrave(c, F) {
 function materials(k) {
   if (mats) return mats;
   const { THREE, U } = k, c = document.createElement('canvas'); c.width = 2048; c.height = 1024; engrave(c.getContext('2d'), k.FONT);
-  const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8;
+  const map = k.release(new THREE.CanvasTexture(c)); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8;
   const gold = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 1, roughness: .15, map, bumpMap: map, bumpScale: 1.2 });
   gold.onBeforeCompile = s => { s.uniforms.uNight = U.uNight; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uNight;').replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
 { vec3 w = inverseTransformDirection(reflect(-normalize(vViewPosition), normal), viewMatrix); float e = w.y + sin(atan(w.x, w.z) * 3.) * .05, az = atan(w.x, -w.z);
