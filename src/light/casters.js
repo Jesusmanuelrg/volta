@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { Crowd } from '../kit.js'; import { matrix } from '../still.js'; import { Copies, SHADE } from '../green/forest.js'; import { WOOD, FAR } from '../green/mat.js'; import { CAT } from '../models/index.js'; import { H } from '../land.js';
 
-const NOWHERE = { add() {} }, MANY = 48, LEAVES = 32, STAND = 'still';
+const NOWHERE = { add() {} }, MANY = 48, LEAVES = 32, STRIDE = 256, STAND = 'still';
 const corners = o => (o.geometry.index?.count ?? o.geometry.attributes.position?.count ?? 0) / 3;
 class Key { constructor() { this.v = 17; } add(n) { this.v = Math.imul(this.v, 31) + (n | 0) | 0; } at(q) { this.add(q.x * 8); this.add(q.z * 8); } }
 
@@ -19,8 +19,31 @@ export class Casters {
   *fleets() { for (const f of this.world.fleets) if (f.grid && f.a?.c && !f.o.live && !CAT[f.id]?.meta.place?.moves) yield f; }
   /** What throws a shadow and may move. x, z, r: where the picture lies; vehicles beyond it are left out. */
   moving(x, z, r) { if (this.turn++ % 20 === 0) this.mark(); const L = this.out, off = this.off; L.length = 0; off.clear(); for (const T of this.traffic.types) for (const c of [T.fleet?.a, T.fleet?.b]) if (c && !c.items.some(q => Math.hypot(q.x - x, q.z - z) < r)) for (const m of c.meshes) off.add(m); for (const o of this.scene.children) if (o.visible && !o.userData[STAND] && !off.has(o)) L.push(o); for (const q of this.world.marks) if (q.near?.visible && q.near.userData.movers) L.push(...q.near.userData.movers); return L; }
-  /** v: the View of a picture, level: 0 near without the leaves, 1 middle, 3 the leaves near by. -> { list: [{ o, n: triangles, ready(), done() }], key } */
-  list(v, level) { const L = [], K = new Key(); if (level < 3) { this.houses(v, level, L, K); this.marks(v, level, L, K); this.street(v, level, L, K); this.clutter(v, level, L, K); } if (level) this.green(v, level === 1, L, K); return { list: L, key: K.v }; }
+  /** Level 0: near without leaves, 1: middle, 3: leaves. Only the middle list can grow across frames. Draw its entries in order; the key is final when more is null. */
+  list(v, level, ms = Infinity) {
+    const list = [], K = new Key(), walk = this.collect(v, level, list, K);
+    const result = { list, key: null, more(budget) {
+      const end = performance.now() + budget;
+      do {
+        if (walk.next().done) { result.key = K.v; result.more = null; return; }
+      } while (budget === Infinity || performance.now() < end);
+    } };
+    result.more(level === 1 ? ms : Infinity);
+    return result;
+  }
+  /** Take membership from one frame, before yielding. The grids can gain or lose a whole cell between draws. */
+  *collect(v, level, L, K) {
+    const F = this.forest, C = this.props.clutter, m = level < 3 && (level ? C.b : C.a);
+    const trees = level && F.grid.near(...v.round(20)), shade = F.woods?.canopy.shade;
+    if (level < 3) {
+      this.houses(v, level, L, K); this.marks(v, level, L, K);
+      const street = this.street(v, level), clutter = m && C.grid.near(...v.round(3)).filter(q => !q.gone && !q.K.place.flat);
+      yield;
+      for (const [f, items] of street) { this.fleet(v, level, L, K, f, items); yield; }
+      if (m) yield* this.clutter(v, level, L, K, m, clutter);
+    }
+    if (level) yield* this.green(v, level === 1, L, K, trees, shade);
+  }
   houses(v, level, L, K) {
     const [x, z, r] = v.round(40); for (const c of this.cells.live.values()) if (c.state === 'ready' && Math.hypot(Math.max(0, Math.abs(c.x - x) - 256), Math.max(0, Math.abs(c.z - z) - 256)) < r) for (const o of c.meshes) if (o.castShadow) { L.push({ o, n: corners(o) }); K.add(o.id); }
     for (const c of this.relief.near || []) { const [a, b] = c.m, A = a?.geometry && a, B = b?.geometry && b, o = level ? B || A : A || B; if (!o?.big || !v.holds(c.x, H(c.x, c.z), c.z, 24, 30)) continue; L.push({ o, n: corners(o) * .4 }); K.at(c); if (!level) K.add(o === A); }
@@ -33,23 +56,38 @@ export class Casters {
   }
   /** Copies of a shape for the shadows alone, the i-th lot of them. Each level has its own, for a shape is sent to the graphics card only once a frame. */
   pool(level, k, i, make) { const M = this.pools[level]; let P = M.get(k); if (!P) M.set(k, P = []); return P[i] ??= make(); }
-  street(v, level, L, K) {
+  street(v, level) {
+    const groups = [];
     for (const f of this.fleets()) {
-      const c = level && f.b || f.a; if (f.o.shadow === false) continue; const S = f.size ??= size(f.a); if (level && S.high < .45) continue; const [x, z, r] = v.round(S.high), who = f.grid.near(x, z, r).filter(q => !q.gone && v.holds(q.x, H(q.x, q.z) + (q.y || 0), q.z, S.rad, S.high * (Array.isArray(q.scale) ? q.scale[1] : 1))); if (!who.length) continue;
-      const some = c.meshes.some(m => m.castShadow); K.add(f.a.meshes[0].id); for (const q of who) K.at(q);
-      for (let i = 0; i < who.length; i += MANY) { const lot = who.slice(i, i + MANY), p = this.pool(level, c, i / MANY, () => { const p = new Crowd(NOWHERE, c.c, MANY); p.meshes.forEach((m, j) => { const o = c.meshes[j]; m.material = o.material; m.customDepthMaterial = o.customDepthMaterial; m.tinted = false; m.casts = some ? o.castShadow : m.castShadow; }); return p; }); let laid = false;
-        const lay = () => { if (laid) return; laid = true; if (f.fill) lot.forEach((q, i) => { const m = q.m ??= matrix(q, c.lay); for (const o of p.meshes) o.instanceMatrix.array.set(m, i * 16); }); else p.set(lot); for (const o of p.meshes) { o.count = lot.length; o.instanceMatrix.needsUpdate = true; } };
-        for (const o of p.meshes) if (o.casts) L.push({ o, n: corners(o) * lot.length, ready() { lay(); return true; } }); }
+      if (f.o.shadow === false) continue; const S = f.size ??= size(f.a); if (level && S.high < .45) continue;
+      const items = f.grid.near(...v.round(S.high)).filter(q => !q.gone);
+      if (items.length) groups.push([f, items]);
     }
+    return groups;
   }
-  clutter(v, level, L, K) {
-    const C = this.props.clutter, m = level ? C.b : C.a; if (!m) return; const [x, z, r] = v.round(3), who = C.grid.near(x, z, r).filter(q => !q.gone && !q.K.place.flat && v.holds(q.x, H(q.x, q.z) + (q.y || 0), q.z, 1, 3)); if (!who.length) return; const c = v.at; for (const q of who) q.d = Math.hypot(q.x - c.x, q.z - c.z); who.sort((a, b) => a.d - b.d); for (const q of who) K.at(q);
+  fleet(v, level, L, K, f, items) {
+    const c = level && f.b || f.a, S = f.size, who = items.filter(q => v.holds(q.x, H(q.x, q.z) + (q.y || 0), q.z, S.rad, S.high * (Array.isArray(q.scale) ? q.scale[1] : 1))); if (!who.length) return;
+    const some = c.meshes.some(m => m.castShadow); K.add(f.a.meshes[0].id); for (const q of who) K.at(q);
+    for (let i = 0; i < who.length; i += MANY) { const lot = who.slice(i, i + MANY), p = this.pool(level, c, i / MANY, () => { const p = new Crowd(NOWHERE, c.c, MANY); p.meshes.forEach((m, j) => { const o = c.meshes[j]; m.material = o.material; m.customDepthMaterial = o.customDepthMaterial; m.tinted = false; m.casts = some ? o.castShadow : m.castShadow; }); return p; }); let laid = false;
+      const lay = () => { if (laid) return; laid = true; if (f.fill) lot.forEach((q, i) => { const m = q.m ??= matrix(q, c.lay); for (const o of p.meshes) o.instanceMatrix.array.set(m, i * 16); }); else p.set(lot); for (const o of p.meshes) { o.count = lot.length; o.instanceMatrix.needsUpdate = true; } };
+      for (const o of p.meshes) if (o.casts) L.push({ o, n: corners(o) * lot.length, ready() { lay(); return true; } }); }
+  }
+  *clutter(v, level, L, K, m, items) {
+    const C = this.props.clutter, who = [];
+    for (let i = 0; i < items.length; i++) {
+      const q = items[i];
+      if (v.holds(q.x, H(q.x, q.z) + (q.y || 0), q.z, 1, 3)) who.push(q);
+      if ((i + 1) % STRIDE === 0) yield;
+    }
+    if (!who.length) return; const c = v.at; for (const q of who) q.d = Math.hypot(q.x - c.x, q.z - c.z); who.sort((a, b) => a.d - b.d); for (const q of who) K.at(q);
     let was; L.push({ o: m, n: 12000, ready() { was = m.list || []; C.fill(m, who, level ? 'b' : 'a'); return true; }, done() { C.fill(m, was, level ? 'b' : 'a'); } });
   }
   /** wide: for the middle picture. Trees are whole near by, a few large cards further off, and beyond SHADE they throw none: through that much air their shade is only a haze. Near and far are measured from v.home, so that no tree changes while one rides. */
-  green(v, wide, L, K) {
-    const F = this.forest, by = new Map(), put = (k, o, n, r, d = 0) => { const q = k.geo.userData[r], key = r + n; let e = by.get(k); if (!e) by.set(k, e = new Map()); if (!e.has(key)) e.set(key, { q, n, d, L: [] }); e.get(key).L.push(o); }, c = v.at, [x, z, r] = v.round(20);
-    for (const o of F.grid.near(x, z, r)) { const k = o.kind, q = k.o; if (q.shadow === false || !q.pic && wide && ((q.see ?? 60) <= 50 || Math.hypot(o.x - c.x, o.z - c.z) > q.see)) continue; if (v.holds(o.x, H(o.x, o.z), o.z, (k.geo.userData.crown?.r ?? 1.5) * o.sx, (k.geo.userData.h ?? 3) * o.sy)) { const d = q.pic ? Math.hypot(o.x - v.home[0], o.z - v.home[1]) : 0; if (d < SHADE) put(k, o, q.pic ? 1 : 0, d > FAR.b ? 'c' : 's', d > FAR.b ? 999 : 0); } }
+  *green(v, wide, L, K, trees, shade) {
+    const F = this.forest, by = new Map(), put = (k, o, n, r, d = 0) => { const q = k.geo.userData[r], key = r + n; let e = by.get(k); if (!e) by.set(k, e = new Map()); if (!e.has(key)) e.set(key, { q, n, d, L: [] }); e.get(key).L.push(o); }, c = v.at;
+    for (let i = 0; i < trees.length; i++) {
+      if (i % STRIDE === 0) yield;
+      const o = trees[i], k = o.kind, q = k.o; if (q.shadow === false || !q.pic && wide && ((q.see ?? 60) <= 50 || Math.hypot(o.x - c.x, o.z - c.z) > q.see)) continue; if (v.holds(o.x, H(o.x, o.z), o.z, (k.geo.userData.crown?.r ?? 1.5) * o.sx, (k.geo.userData.h ?? 3) * o.sy)) { const d = q.pic ? Math.hypot(o.x - v.home[0], o.z - v.home[1]) : 0; if (d < SHADE) put(k, o, q.pic ? 1 : 0, d > FAR.b ? 'c' : 's', d > FAR.b ? 999 : 0); } }
     const W = F.woods;
     if (W?.by) {
       const reach = WOOD.b + (wide ? 52 : 11);
@@ -60,7 +98,7 @@ export class Casters {
       }
     }
     for (const [k, E] of by) for (const [, { q, n, d, L: all }] of E) { K.add(q[1]); for (const o of all) K.at(o); for (let i = 0; i < all.length; i += LEAVES) { const lot = all.slice(i, i + LEAVES), p = this.pool(+wide, q, i / LEAVES, () => new Copies(NOWHERE, k.geo, q, LEAVES, k.id + ':kept')); L.push({ o: p.m, n: q[1] / 3 * lot.length, ready() { p.begin(); for (const o of lot) p.add(o, n, d); p.end(); return true; } }); } }
-    const m = W?.canopy.m; if (m && W.canopy.shade > 0) { L.push({ o: m, n: 60000 }); K.add(W.canopy.shade); }
+    const m = W?.canopy.m; if (m && shade > 0) { L.push({ o: m, n: 60000 }); K.add(shade); }
   }
 }
 /** How far a model reaches from its middle and how high it is. */
