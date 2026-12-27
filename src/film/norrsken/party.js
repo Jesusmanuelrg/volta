@@ -6,7 +6,9 @@ export const FLOOR = 19.5,
   MIDDLE = [20.9, 2.6],
   CHEERS = cue('roof', 'cheers'),
   LIFT = cue('roof', 'lift'),
-  LENGTH = row('roof').beats * 0.6;
+  LENGTH = row('roof').beats * 0.6,
+  /** The second at which the blue hour is there: before the sea under the sun comes into the picture, or its mirror would flare up in the dark. */
+  DUSK = LENGTH - 0.35;
 /** Bearing from which the lens sees them, told as an angle round the middle. */
 const SEEN = -5 * RAD;
 const PRINT = Math.atan2(Math.cos(SEEN), Math.sin(SEEN));
@@ -42,10 +44,10 @@ export const party = (sun, from = 0) => {
   return ['terrace', {
     sun,
     light: {
-      day: shifted([[0, [0.88, 0.77, 0.77]], [LIFT, [0.88, 0.77, 0.77]], [LIFT + 0.8, [0.46, 0.4, 0.46]], [LENGTH, [0.05, 0.055, 0.1]]]),
-      lamp: shifted([[0, 0.74], [LIFT, 0.74], [LENGTH, 1.5]]),
+      day: shifted([[0, [0.88, 0.77, 0.77]], [LIFT, [0.88, 0.77, 0.77]], [LIFT + 0.8, [0.46, 0.4, 0.46]], [DUSK, [0.05, 0.055, 0.1]]]),
+      lamp: shifted([[0, 0.74], [LIFT, 0.74], [DUSK, 1.5]]),
       sun: shifted([[0, [4.8, 2.8, 1.4]], [LIFT, [4.8, 2.8, 1.4]], [LIFT + 1, [0, 0, 0]]]),
-      room: shifted([[0, 0.45], [LIFT, 0.45], [LENGTH, 0.12]]),
+      room: shifted([[0, 0.45], [LIFT, 0.45], [DUSK, 0.12]]),
       glow: 1.2,
     },
     lamps: [{ at: [23.9, 21.9, 1.9], to: [20.7, 20.9, 2.7], color: 0xffcf9c, k: shifted([[0, 11], [LIFT, 11], [LIFT + 1.2, 0]]), angle: 0.6 }],

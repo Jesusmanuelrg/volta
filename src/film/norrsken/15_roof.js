@@ -2,7 +2,7 @@
 import { row } from './card.js';
 import { toOwn, toWorld } from '../../norrsken/entrance.js';
 import { through } from './revolving.js';
-import { LENGTH, LIFT, MIDDLE, party } from './party.js';
+import { DUSK, LENGTH, LIFT, MIDDLE, party } from './party.js';
 import end from './16_end.js';
 const SUN = [214, 5.2],
   GO = LIFT - 0.35,
@@ -24,7 +24,7 @@ const world = f => t => { const [x, y, z] = f(t), [a, b] = toWorld(x, z); return
   p = world(fly),
   look = world(gaze);
 export default {
-  id: 'roof', file: '15_roof', beats: row('roof').beats, time: [[0, 'sunset'], [LIFT, 'sunset'], [LENGTH, 'lit']], sun: { az: SUN[0], sun: 0xffb080 }, ev: [[0, 0.1], [LIFT, 0.1], [LENGTH, 0.25]], warmth: 0.2, haze: 0.5, take: 6, sea: 1, lights: 1, stars: 0.6, cells: { reach: 3600, max: 150 }, centre: [1570, 1985],
+  id: 'roof', file: '15_roof', beats: row('roof').beats, time: [[0, 'sunset'], [LIFT, 'sunset'], [DUSK, 'lit']], sun: { az: SUN[0], sun: 0xffb080 }, ev: [[0, 0.1], [LIFT, 0.1], [DUSK, 0.25]], warmth: 0.2, haze: 0.5, take: 6, sea: 1, lights: 1, stars: 0.6, cells: { reach: 3600, max: 150 }, centre: [1570, 1985],
   cam: { f: 0, fine: 2, hand: [[0, 0.3], [GO, 0.2], [LENGTH, 0.04]], close: 0.1, keys: Array.from({ length: 37 }, (_, i) => ({ t: i * 0.1, p, look, mm: i * 0.1 <= GO ? 34 : 25 + 9 * (1 - ease(Math.min(1, (i * 0.1 - GO) / 0.9), 0)) })) },
   build: [party(SUN)],
 };
