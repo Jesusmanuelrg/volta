@@ -1,8 +1,8 @@
 """The noises of the Norrsken film, shot by shot, each in the room where it happens (tools/score3.py)."""
 import numpy as np
-from score2_band import R, both, ease, hiss, hp, lp, shape
-from score2_city import applause, babble, gull, roar, sea, stereo, steps, wander, whistle, whoosh, wide, wind
-from score3_house import GATE, bubbles, clink, cup, drop, gate, hum, inhale, lap, lift, milk, pip, revolving, sigh, sleeve, slide, spacebar, splash, swifts, tick, tray, under
+from score2_band import R, both, ease, hp, lp, shape
+from score2_city import applause, babble, gull, roar, rustle, sea, steps, wander, whistle, whoosh, wide, wind
+from score3_house import GATE, bubbles, clink, cup, drop, finger, gate, hum, inhale, lap, lift, milk, pip, revolving, sigh, sleeve, slide, spacebar, splash, swifts, tick, tray, under
 
 
 def hush(seconds, v=.5):
@@ -38,7 +38,7 @@ class Film:
         a, b = t.start('sea'), t.end('sagrada')
         self.bed('air', lambda d: sea(d) * (1 - .8 * ease(np.linspace(-1.2, 1.4, int(round(d * 48000))))), a, t.end('batllo'), 1.0, .03)
         self.bed('air', lambda d: wind(d, .5, .25), a, t.start('inside'), .8)
-        self.desk.put('air', gull(1), t.cue('sea', 'gull'), 1.5, -.5)
+        self.desk.put('air', gull(1), t.cue('sea', 'gull'), 1.5, -.5, -.035)
         self.desk.put('air', gull(0), t.start('sea') + 2.2, .7, .5)
         for shot in ('batllo', 'guell', 'pedrera', 'sagrada'):
             self.desk.put('air', whoosh(.55, .8), t.start(shot) - .4, .6)
@@ -80,7 +80,7 @@ class Film:
         n = there.shape[1]
         self.desk.put('lobby', there * ease(np.arange(n) / 9600) * (1 - ease((np.arange(n) / 48000 - (b - hall) * self.B + .12) / .30)), hall, 1.0)
         self.desk.put('lobby', cup(95, .8), hall + .35, .8, .5)
-        self.desk.put('lobby', steps(.9, 1.9, .5), hall + .1, .5, -.5)
+        self.desk.put('lobby', steps(.9, 1.9, .6), hall, .9, -.5)
 
     def card(self):
         """Nobody breathes: only the arm, and then the glass."""
@@ -112,12 +112,15 @@ class Film:
             self.desk.put('air', tick(k % 2), a + k, .45, .55)
         for k in range(4):
             self.desk.put('air', pip(74 + (0, 2, 4, 7)[k], .8), t.cue('interview', 'list'), 1.0, .2, k * .055)
-        self.desk.put('air', pip(76, .8), t.cue('interview', 'move'), 1.0, .2)
+        self.desk.put('air', rustle(.42, .8), t.cue('interview', 'ticket'), .8, -.1)
+        for at, g in ((0, 1), (.25, .7)):
+            self.desk.put('air', finger(.9), t.cue('interview', 'tap') + at, 1.3 * g, -.1)
+        for name, m in (('move', 76), ('move2', 78)):
+            self.desk.put('air', pip(m, .8), t.cue('interview', name), 1.0, .2)
         self.desk.put('air', spacebar(.9), t.cue('interview', 'pick'), 1.1, .1)
         self.desk.put('air', pip(81, .9), t.cue('interview', 'pick'), 1.1, .2, .012)
-        mug = t.cue('interview', 'mug')
-        self.desk.put('air', slide(1.0 * self.B, 62, 69, .8), mug, 1.0, .10)
-        self.desk.put('office', slide(1.0 * self.B, 62, 69, .8), mug, .6, .10)
+        for place, g in (('air', 1.0), ('office', .6)):
+            self.desk.put(place, slide(1.26, 74, 69, .8), t.cue('interview', 'mug'), g, .10, .02)
 
     def spa(self):
         t = self.table
@@ -153,8 +156,8 @@ class Film:
         self.desk.put('roof', roar(2.1, 1), cheer, 1.7)
         self.desk.put('roof', applause(3.0, .6, 40), cheer + .4, .6)
         self.desk.put('roof', whistle(.6), cheer + .6, .5, -.5)
-        for k in range(22):
-            self.desk.put('air', clink(float(R.choice([81, 86, 88, 90, 93])), .7), cheer, .35 if k else .9, R.uniform(-.8, .8), 0 if not k else abs(R.normal(0, .40)))
+        for k in range(13):
+            self.desk.put('air', clink(float(R.choice([69, 74, 76, 78])), .7), cheer, .30 if k else 1.0, R.uniform(-.8, .8), 0 if not k else abs(R.normal(0, .35)))
         self.bed('air', lambda d: swifts(d, .9, 6), a, t.cue('end', 'name'), 1.4, .3)
         self.desk.put('air', whoosh(1.4, .9, 1), up - .2, .8)
         self.bed('air', lambda d: wind(d, lambda u: .2 + .35 * np.sin(np.pi * u), .2), up, t.cue('end', 'under'), .8, .4)

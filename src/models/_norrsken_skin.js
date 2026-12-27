@@ -1,32 +1,50 @@
-/** What a pane of the skin is: enamelled glass in four tones, clear glass before an office, the tall glass of the hall, and the blue glass of the house next door. */
-export const PANE = { low: 0, green: 1, pale: 2, white: 3, milk: 4, office: 5, door: 6, hall: 7, blue: 8, sky: 9, dark: 10 };
+import { lies } from '../land.js';
+import { ROWS as PALMS } from '../green/seafront.js';
+
+/** What a pane of the skin is: enamelled glass in four tones, clear glass before an office, the tall glass of the hall, the blue glass of the house next door, and the panels on the roof that make power of the sun. */
+export const PANE = { low: 0, green: 1, pale: 2, white: 3, milk: 4, office: 5, door: 6, hall: 7, blue: 8, sky: 9, dark: 10, sun: 11 };
 /** Heights in metres at which the rows of panes meet, from the pavement to the kerb of the roof. */
 export const ROWS = [0, 2.6, 4, 6.05, 7.9, 10.4, 11.7, 13.75, 15.6, 18.2, 19.5];
 /** Width of one pane: a quarter of the way from column to column. */
 export const MODULE = 2.125;
+
+/** The rows of palms before the beach side, one dot every `step` metres along the skin, the first at `from`. */
+const STRIP = { from: -80, step: 0.5, n: 420 };
 
 const PARS = /* glsl */ `
 varying vec4 vPane; flat varying vec4 vEdge;
 float nSeed(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float nBand(float x, float w, float f) { return clamp((min(x + f * .5, w) - max(x - f * .5, -w)) / f, 0., 1.); }
 float nBars(float x, float step_, float w, float f) { vec2 e = vec2(x + f * .5, x - f * .5) + w * .5, I = floor(e / step_) * w + min(mod(e, step_), w); return clamp((I.x - I.y) / f, 0., 1.); }
+uniform sampler2D tPalms;
 struct Pane { float kind, seed, clear, f0, line; vec2 f; vec3 paint; };
 Pane pane;
 vec3 nRamp(float k) { return k < .5 ? vec3(.165, .390, .170) : k < 1.5 ? vec3(.180, .400, .225) : k < 2.5 ? vec3(.470, .610, .520) : k < 3.5 ? vec3(.700, .735, .690) : vec3(.250, .400, .450); }
 void nPane() {
   float k = floor(vPane.z + .5); vec2 p = vPane.xy;
-  pane.kind = k; pane.seed = vPane.w; pane.clear = step(4.5, k);
+  pane.kind = k; pane.seed = vPane.w; pane.clear = step(4.5, k) * step(k, 10.5);
   pane.f = max(vec2(length(vec2(dFdx(p.x), dFdy(p.x))), length(vec2(dFdx(p.y), dFdy(p.y)))), 1e-4);
   float dx = min(p.x - vEdge.x, vEdge.y - p.x), dy = min(p.y - vEdge.z, vEdge.w - p.y), thin = k == 7. ? .012 : .028;
   pane.line = 1. - (1. - nBand(dx, thin, pane.f.x)) * (1. - nBand(dy, thin * 1.25, pane.f.y));
   if (k == 6.) { vec2 q = vec2(abs(p.x - .5 * (vEdge.x + vEdge.y)), p.y - vEdge.z); pane.line = max(pane.line, 1. - (1. - nBand(q.x, .05, pane.f.x)) * (1. - nBand(q.y, .09, pane.f.y)) * (1. - nBand(dx, .09, pane.f.x)) * (1. - nBand(vEdge.w - p.y, .1, pane.f.y))); }
   float tone = .97 + .06 * nSeed(vec2(pane.seed, 3.));
-  pane.paint = k < 4.5 ? nRamp(k) * tone : k > 7.5 && k < 8.5 ? vec3(.030, .075, .095) * tone : k > 8.5 && k < 9.5 ? vec3(.16, .27, .32) * tone : vec3(.010, .013, .014);
+  pane.paint = k < 4.5 ? nRamp(k) * tone : k > 7.5 && k < 8.5 ? vec3(.030, .075, .095) * tone : k > 8.5 && k < 9.5 ? vec3(.075, .150, .185) * tone : k > 10.5 ? vec3(.014, .026, .070) : vec3(.010, .013, .014);
   pane.f0 = k < 4.5 ? .06 : k == 7. ? .10 : k > 9.5 ? .04 : k > 7.5 ? .30 : .27;
-  vec3 steel = k == 6. ? vec3(.62, .64, .63) : k > 7.5 ? vec3(.20, .24, .26) : vec3(.33, .325, .30);
+  if (k > 10.5) { pane.f0 = .06; pane.line = max(pane.line, .35 * nBars(p.y, .26, .012, pane.f.y)); }
+  vec3 steel = k == 6. || k > 10.5 ? vec3(.62, .64, .63) : k > 7.5 ? vec3(.20, .24, .26) : vec3(.33, .325, .30);
   pane.paint = mix(pane.paint, steel, pane.line);
 }
 #ifdef LIGHT_PARS
+/** What a pane of the beach side mirrors: three rows of palms, then paving, lawn, sand and sea. p: the place on the skin; r: the mirrored view along it, up and away from it. */
+vec3 nShore(vec3 sky, vec2 p, vec3 r) {
+  r.z = max(r.z, .02); vec3 lit = lSky * .32 + lSunC * max(lSun.y, 0.) * .10, c = sky; float soft = max(pane.f.x, pane.f.y);
+  if (r.y < 0.) { float away = p.y / -r.y * r.z; vec3 low = away < 7.5 || away > 18. && away < 35. ? vec3(.36, .34, .31) : away < 18. ? vec3(.10, .17, .05) : away < 95. ? vec3(.50, .41, .29) : vec3(.10, .24, .32); c = mix(sky, low * lit * 1.5, smoothstep(0., -.03, r.y)); }
+  for (int i = 2; i >= 0; i--) { float away = i == 0 ? 9.4 : i == 1 ? 16.4 : 24.7, tall = i == 0 ? 8. : i == 1 ? 8.4 : 10.2; vec2 q = p + r.xy / r.z * away; float k = (q.x - ${STRIP.from.toFixed(1)}) / ${STRIP.step.toFixed(1)}; if (k < 0. || k > ${STRIP.n.toFixed(1)} || q.y > 13. || q.y < 0.) continue;
+    float off = texelFetch(tPalms, ivec2(int(k), 0), 0)[i], id = floor(k); if (off < .01 || off > .99) continue; float x = -(off * 16. - 8.) + (fract(k) - .5) * ${STRIP.step.toFixed(1)}, own = nSeed(vec2(floor((q.x - x) * .5), float(i))), e = .05 + soft * (1. + away * .12); tall += (own - .5) * 1.6; vec2 g = vec2(x - (own - .5) * .5 * q.y / tall, q.y - tall);
+    float a = atan(g.y + .2, g.x), l = length(vec2(g.x, (g.y + .2) * 1.1)), leaf = 1.95 * (.72 + .28 * abs(sin(a * 8. + own * 9.))), crown = smoothstep(leaf + e * 2., leaf - e * 2., l) * (.75 + .25 * sin(a * 23. + l * 9.)), skirt = smoothstep(e, -e, abs(g.x) - mix(.95, .3, clamp(-g.y / 2.4, 0., 1.))) * step(-2.4, g.y) * step(g.y, .2), trunk = smoothstep(e, -e, abs(g.x) - .17) * step(g.y, 0.);
+    c = mix(c, vec3(.30, .24, .17) * lit, max(trunk, skirt) * .95); c = mix(c, vec3(.13, .18, .05) * lit * (1.2 + g.y * .3), clamp(crown, 0., 1.) * .95); }
+  return c;
+}
 /** Light from inside: a room behind the glass, found by following the view to its ceiling, its floor and its back wall. d: the view along the wall, up, and into the house. */
 vec3 nRoom(vec2 p, vec3 d) {
   float k = pane.kind, tall = k > 7.5 ? 3.8 : 0., sill, lid;
@@ -71,14 +89,41 @@ vec3 nHall(vec2 p, vec3 d, float side) {
 #endif
 `;
 
-let skin = null;
+/** For every dot of STRIP how far the nearest palm of each row stands to the right (0 to 1 for -8 to 8 metres). */
+function strip(THREE) {
+  const a = new Uint8Array(STRIP.n * 4);
+  for (let i = 0; i < STRIP.n; i++)
+    PALMS.forEach((row, r) => {
+      const u = STRIP.from + (i + 0.5) * STRIP.step,
+        off = row.map(([x]) => 25.6625 - x - u).reduce((b, v) => (Math.abs(v) < Math.abs(b) ? v : b), 99);
+      a[i * 4 + r] = Math.max(0, Math.min(255, Math.round(((off + 8) / 16) * 255)));
+    });
+  const t = new THREE.DataTexture(a, STRIP.n, 1);
+  t.needsUpdate = true;
+  return t;
+}
+
+let skin = null,
+  slabs = null;
+/** Flat pieces that follow the lie of the ground, dressed as smooth stone. */
+export function paving(k) {
+  if (slabs) return slabs;
+  const plain = k.materials().plain;
+  slabs = lies(new k.THREE.MeshStandardMaterial({ vertexColors: true, roughness: plain.roughness }));
+  slabs.name = 'norrsken paving';
+  slabs.onBeforeCompile = plain.onBeforeCompile;
+  slabs.customProgramCacheKey = () => plain.customProgramCacheKey() + 'norrsken';
+  return slabs;
+}
 /** The one material of both houses. aPane: metres along the wall, height, kind, seed of the pane; aEdge: the edges of the pane, left, right, below, above. */
 export function glazed(k) {
   if (skin) return skin;
   const m = (skin = new k.THREE.MeshStandardMaterial({ roughness: 0.1, metalness: 0 }));
   m.name = 'norrsken skin';
+  const palms = { value: strip(k.THREE) };
   m.onBeforeCompile = s => {
     s.uniforms.uNight = k.U.uNight;
+    s.uniforms.tPalms = palms;
     s.vertexShader = s.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec4 aPane, aEdge; varying vec4 vPane; flat varying vec4 vEdge;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPane = aPane; vEdge = aEdge;');
@@ -90,14 +135,14 @@ export function glazed(k) {
       .replace(
         '#include <normal_fragment_maps>',
         `#include <normal_fragment_maps>
-        { vec3 up_ = normalize((viewMatrix * vec4(0., 1., 0., 0.)).xyz), al_ = normalize(cross(up_, normal)); vec2 tilt = vec2(nSeed(vec2(pane.seed, 1.)), nSeed(vec2(pane.seed, 2.))) - .5, lo = fract((vPane.xy - vEdge.xz) / max(vEdge.yw - vEdge.xz, .01)) - .5; float near_ = smoothstep(.9, .1, max(pane.f.x, pane.f.y)); normal = normalize(normal + (al_ * (tilt.x * .010 + lo.x * .006) + up_ * (tilt.y * .007 + lo.y * .004)) * near_ * (1. - pane.line)); }`
+        { vec3 up_ = normalize((viewMatrix * vec4(0., 1., 0., 0.)).xyz), al_ = normalize(cross(up_, normal) + vec3(1e-4)); vec2 tilt = vec2(nSeed(vec2(pane.seed, 1.)), nSeed(vec2(pane.seed, 2.))) - .5, lo = fract((vPane.xy - vEdge.xz) / max(vEdge.yw - vEdge.xz, .01)) - .5; float near_ = smoothstep(.9, .1, max(pane.f.x, pane.f.y)); normal = normalize(normal + (al_ * (tilt.x * .010 + lo.x * .006) + up_ * (tilt.y * .007 + lo.y * .004)) * near_ * (1. - pane.line)); }`
       )
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor = vec3(mix(pane.f0, .12, pane.line));')
       .replace(
         '#include <lights_fragment_maps>',
         `#include <lights_fragment_maps>
         #ifdef LIGHT_PARS
-        { vec3 rw = reflect(-geometryViewDir, geometryNormal) * mat3(viewMatrix); vec3 ground_ = (lSky * .30 + lSunC * max(lSun.y, 0.) * .075) * vec3(1., .96, .90) + vec3(1., .66, .34) * uNight * .02; radiance = mix(radiance, ground_, smoothstep(.0, -.10, rw.y) * .85); }
+        { vec3 rw = reflect(-geometryViewDir, geometryNormal) * mat3(viewMatrix); vec3 ground_ = (lSky * .30 + lSunC * max(lSun.y, 0.) * .075) * vec3(1., .96, .90) + vec3(1., .66, .34) * uNight * .02; if (vPane.w < 0. && pane.kind < 7.5) { vec3 up_ = normalize((viewMatrix * vec4(0., 1., 0., 0.)).xyz), rv = reflect(-geometryViewDir, geometryNormal); radiance = nShore(radiance, vPane.xy, vec3(dot(rv, normalize(cross(up_, faceN0))), dot(rv, up_), dot(rv, faceN0))); } else radiance = mix(radiance, ground_, smoothstep(.0, -.10, rw.y) * .85); }
         #endif`
       )
       .replace(

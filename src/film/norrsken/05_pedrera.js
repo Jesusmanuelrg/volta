@@ -4,7 +4,7 @@ import { row } from './card.js';
 import { morning, grade, over, LOOK } from './morning.js';
 const at = (x, z, y) => [-677.5 + x, 38.7 + y, -921.8 + z];
 export default {
-  id: 'pedrera', file: '05_pedrera', beats: row('pedrera').beats, ...LOOK, sun: morning(98, 13), ev: .2, take: 5, sea: 1, marks: { reach: 4200 },
+  id: 'pedrera', file: '05_pedrera', beats: row('pedrera').beats, ...LOOK, sun: morning(106, 13), ev: .2, take: 5, sea: 1, marks: { reach: 4200 },
   build: [grade()],
   words: [over('pedrera', 'all of', { kept: 4, whole: 'all of this' })],
   cam: { f: 0, fine: 2, hand: .08, keys: [

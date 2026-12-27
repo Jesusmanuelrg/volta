@@ -18,21 +18,24 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, 'work', 'film', 'norrsken')
 STARTS = dict(
     music='inside.chord sagrada.cross zoom.rush zoom.stop1 zoom.stop2 card.beep up.steps up.sign interview.hired roof.lift end.name end.beep',
-    noises='sea.gull door.hall card.open fika.steam fika.cup interview.list interview.move interview.pick spa.splash spa.hum spa.eye mugs.clink roof.cheers end.under end.address',
+    noises='sea.gull card.open fika.steam fika.cup interview.tap interview.list interview.move interview.move2 interview.pick spa.splash spa.hum spa.eye mugs.clink roof.cheers end.under end.address',
 )
 STOPS = 'zoom.stop3'
 
 
 def steepest(sound, second, reach=.055):
-    """Milliseconds from `second` to the moment where the sound rises most."""
-    a = int((second - reach - .02) * RATE)
-    a = max(0, a)
-    x = sound.mean(0)[a:int((second + reach + .02) * RATE)]
-    e = np.sqrt(np.convolve(x ** 2, np.ones(96) / 96, 'same'))[::24]
-    level = 20 * np.log10(e + e.max() * 1e-3 + 1e-9)
-    rise = level[8:] - level[:-8]
-    k = int(np.argmax(rise))
-    return (a / RATE + (k + 5) * 24 / RATE - second) * 1000, rise[k]
+    """Milliseconds from `second` to the first strong attack near it: the first place where the loudness between two moments 5 ms apart grows nearly as much as anywhere in the neighbourhood."""
+    lead = .06
+    a = max(0, int((second - reach - lead) * RATE))
+    x = shape(sound[:, a:int((second + reach + lead) * RATE)], hp(300, 3))
+    e = np.sqrt(np.convolve(np.sum(x ** 2, 0), np.ones(240) / 240, 'same'))[::24]
+    rise = e[10:] - e[:-10]
+    where = a / RATE + (np.arange(len(rise)) + 5) * 24 / RATE - second
+    near = np.abs(where) < reach
+    rise, where = rise[near], where[near]
+    k = int(np.argmax(rise > .7 * rise.max()))
+    k += int(np.argmax(rise[k:k + 12]))
+    return where[k] * 1000, rise[k]
 
 
 def quiet(sound, second, d=.5):

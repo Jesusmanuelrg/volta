@@ -1,6 +1,5 @@
-// Norrsken House as a stage of the film: the baked house of the game (src/norrsken) without the game's clock and player. Places are metres of the house as in tools/norrsken/views.mjs: x along the building, z = 0 the sea side, z = 27.4 the front door, y = 0 the floor of the hall. docs/FILM.md, "The house".
 import * as THREE from 'three';
-import { U, clamp } from '../data.js';
+import { U } from '../data.js';
 import { L as LIT } from '../light/chunks.js';
 import { load } from '../norrsken/load.js';
 import { Daylight, hours } from '../norrsken/daylight.js';
@@ -12,7 +11,7 @@ import { DEVELOPED, HOUSE } from '../norrsken/skin.js';
 import { HouseFloors } from '../norrsken/walk.js';
 import { alone } from './office.js';
 import { Contact, RoomLight, Shadows, mirrorOf } from './house_light.js';
-import { Extras, Fine, Lead, seatNear, standing, thing } from './house_people.js';
+import { Extras, Fine, Lead, seatNear, thing } from './house_people.js';
 import { clearGlass, gates as fineGates } from './house_gate.js';
 import { pavement } from './house_things.js';
 import { smooth, track } from './track.js';
@@ -69,7 +68,7 @@ function borrowFront(L, scene) {
   };
 }
 
-/** S.play: { hour, wet, floors, floor, players, props, crowd, doors, mirror, focus, build }: see docs/FILM.md. */
+/** Norrsken House as a stage of the film: the baked house of the game (src/norrsken) without the game's clock and player. Places are metres of the house as in tools/norrsken/views.mjs: x along the building, z = 0 the sea side, z = 27.4 the front door, y = 0 the floor of the hall. S.play: { hour, wet, floors, floor, players, props, crowd, doors, mirror, focus, build }: see docs/FILM.md. */
 export async function house(L, S) {
   const q = S.play ?? {},
     back = alone(),
@@ -93,7 +92,6 @@ export async function house(L, S) {
     home = q.floor ?? storeyAt(eyes[0].p.y),
     shown = new Set(q.floors ?? eyes.flatMap(e => [...inSight(q.floor ?? storeyAt(e.p.y), e.p, e.view)]));
 
-  // the hour
   const { like = q.hour ?? 'morning', ...own } = typeof q.hour === 'object' ? q.hour : {};
   hours.film = { ...hours[like], ...own };
   scene.add(house.group);
@@ -104,7 +102,6 @@ export async function house(L, S) {
   shadows.aim();
   Object.assign(L.finish.look, DEVELOPED, { key: level(home).key ?? DEVELOPED.key });
 
-  // light for whatever is not part of the bake
   const sky = daylight.sky.material.uniforms.sky,
     lights = new Map(),
     roomOf = id => {
@@ -140,7 +137,6 @@ export async function house(L, S) {
     scene.add(ground);
   }
 
-  // people
   const Q = (q.players || []).map(p => {
       const floor = p.floor ?? home,
         { info } = house.levels.get(floor),
@@ -148,8 +144,9 @@ export async function house(L, S) {
         f = s?.name === 'sofa' ? 0.3 : 0;
       return { floor, q: s ? { ...p, at: [s.x + f * Math.sin(s.yaw), s.z - f * Math.cos(s.yaw)], yaw: s.yaw / RAD, sit: s.y - info.y } : p };
     }),
+    height = (x, z, y) => floors.height(...toWorld(x, z), y),
     sound = Q.some(p => p.q.lines) ? await (await fetch('./data/film-voices.json')).json() : {},
-    players = await Promise.all(Q.map(p => new (p.q.who === 'rosie' ? Lead : Fine)(p.q, level(p.floor).y).load(L, sound)));
+    players = await Promise.all(Q.map(p => new (p.q.who === 'rosie' ? Lead : Fine)(p.q, level(p.floor).y, height, len).load(L, sound)));
   players.forEach((p, i) => {
     undo.push(roomOf(Q[i].floor).dress(p.root));
     scene.add(p.root);
@@ -166,7 +163,6 @@ export async function house(L, S) {
     return p.eyes();
   };
 
-  // things that stand about
   const props = (q.props || []).map(o => {
     const mesh = thing(o.thing, o),
       at = Array.isArray(o.at?.[0]) ? o.at : null,
@@ -189,7 +185,6 @@ export async function house(L, S) {
   const parts = await Promise.all((q.build || []).map(f => f({ L, scene, house, room: roomOf(home), roomOf, players, named, THREE })));
   for (const p of parts) if (p?.root) scene.add(p.root);
 
-  // simple people behind them
   const spots = players.map(p => p.where),
     clear = (x, z, y) => !eyes.some(e => Math.abs(e.p.y - y - 1.2) < 1.4 && Math.hypot(e.p.x - x, e.p.z - z) < 1) && !spots.some(w => [0, 0.25, 0.5, 0.75, 1].some(k => { const p = w(k * len); return Math.abs(p.y - y) < 1 && Math.hypot(p.x - x, p.z - z) < 0.85; })) && !(q.crowd?.keep || []).some(([a, b, r]) => Math.hypot(a - x, b - z) < r),
     people = L.traffic.people,
@@ -202,7 +197,6 @@ export async function house(L, S) {
   scene.add(contact);
   for (const o of [sun, sun.target, ...players.map(p => p.root), ...props.map(p => p.m), ...(extras ? [extras.crowd] : [])]) shadows.add(o);
 
-  // what opens
   const D = q.doors ?? {},
     turnOf = typeof D.turn === 'function' ? D.turn : track(D.turn ?? [[0, 20], [len, 20 + 26 * len]], [1, 1]),
     gates = (D.gates ?? []).map(([lane, tap, open = tap + 0.15, shut = 1e9]) => ({ g: floors.gates[lane], tap, open, shut })),
@@ -258,7 +252,6 @@ export async function house(L, S) {
     shadows.draw(scene);
   }
 
-  // steel, glass and eyes mirror the house round them
   arrange(0, eyesAt(film, cam, 0));
   const first = players[0] ? spots[0](0) : null,
     place = q.mirror ?? (first ? [first.x, first.y + 1.5, first.z] : cam.position.toArray());

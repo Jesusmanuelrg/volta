@@ -75,11 +75,11 @@ class Guitar:
 def round_bass(m, d=.4, v=.7):
     """An electric bass with old strings, played with the thumb."""
     f = hz(m)
-    x = string(f, d + .10, 2.8, .12 + .08 * v, at=.16, width=.0030 - .0012 * v, noise=.03, corner=1000)
+    x = string(f, d + .10, 2.4, .14 + .10 * v, at=.13, width=.0024 - .0010 * v, noise=.06, corner=1000)
     t = np.arange(len(x)) / SR
-    x = np.tanh(x * 2.2) * .5 + .30 * np.sin(2 * np.pi * f * t) * np.exp(-t * 1.6) * ease(t / .004)
-    finger = shape(hiss(len(x)), both(hp(300), lp(1800))) * np.exp(-t * 170) * .10
-    return shape(x + finger, both(hp(34), bump(760, .7, 4), lp(2600))) * (1 - ease((t - d) / .07)) * v
+    x = np.tanh(x * 1.2) + .14 * np.sin(2 * np.pi * f * t) * np.exp(-t * 2) * ease(t / .004)
+    finger = shape(hiss(len(x)), both(hp(400), lp(2600))) * np.exp(-t * 140) * .09
+    return shape(x + finger, both(hp(34), bump(120, .8, 2), bump(760, .7, 3), lp(2900))) * (1 - ease((t - d) / .07)) * v
 
 
 @once

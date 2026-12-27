@@ -11,7 +11,7 @@ import { woodUniforms, uGrid, WOODS_GROUND, WOOD_TREE, YOUNG } from './woods.js'
 import { mat, depthMat, load, G, FAR, WOOD, DRY, MOONLIT, LIGHT, NOISE, TINT } from './mat.js';
 import { SMALL } from './wild.js';
 import { above, reachFrom } from '../sticky.js';
-const FILM = /[?&]film/.test(globalThis.location?.search || ''), AHEAD = new THREE.Vector3(), VIEWS = 8, PX = phone ? 128 : 256, COLS = 16, ROWS = 14; export const SHADE = 178; // pictures per tree, their size, the sheet; how far trees still throw a shadow
+const FILM = /[?&]film/.test(globalThis.location?.search || ''), AHEAD = new THREE.Vector3(), VIEWS = 8, PX = phone ? 128 : 256, COLS = 16, ROWS = 15; export const SHADE = 178; // pictures per tree, their size, the sheet; how far trees still throw a shadow
 
 const view = (geo, [s, n]) => { const g = new THREE.BufferGeometry(); for (const k in geo.attributes) g.setAttribute(k, geo.attributes[k]); g.setIndex(geo.index); g.setDrawRange(s, n); g.boundingSphere = geo.boundingSphere; g.boundingBox = geo.boundingBox; return g; };
 export class Copies { // one InstancedMesh with a tint, a reach and a wind phase for each copy

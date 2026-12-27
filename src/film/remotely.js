@@ -21,6 +21,7 @@ ARMS.warm = { p: [-.12, -.14, .28], n: [-1, .10, .1], e: [.7, -1, .15], f: [-.35
 /** Where the heads are while they sit; every gaze goes there. */
 const HEADS = { lluc: V(.576, 1.343, -.80), iu: V(-.535, 1.342, -.825), rosie: V(-.02, 1.250, .935) };
 for (const p of Object.values(HEADS)) p.face = true;
+HEADS.both = HEADS.lluc.clone().lerp(HEADS.iu, .5);
 
 /** Nearer to the table than the player's visitors: these reach across it. */
 const PLACES = { lluc: ['b', .56, -.845], iu: ['a', -.52, -.855], rosie: ['you', 0, .90] };
@@ -65,17 +66,17 @@ function mirror(L, scene, hidden) {
 }
 /** The lamps of a portrait as the game sets them: a large key from the side of the sun and above, a rim from behind, a dim fill. face: whose; lit: { key, rim, fill, sky } measures of it, side: 1 or -1 when the sun shall not decide. Without a face the room's own lamps. */
 function lamps(P, face, from, lit = {}) {
-  const [key, rim, fill] = P.lamps, { key: k = 1, rim: r = 1, fill: f = 1, sky = 1 } = lit;
+  const [key, rim, fill] = P.lamps, { key: k = 1, rim: r = 1, fill: f = 1, sky = 1, wide = 1 } = lit;
   if (!face) { for (const { s, at, to, k: own, a } of P.lamps) { s.position.copy(at); s.target.position.copy(to); s.intensity = own * k; s.angle = a; } P.hemi.intensity = P.skyK * sky; return; }
   const d = from.clone().sub(face).setY(0).normalize(), e = V(-d.z, 0, d.x), sun = lit.side ?? (P.sun.position.clone().setY(0).dot(e) < 0 ? -1 : 1), put = ({ s }, ahead, aside, up, angle, strength) => { s.position.copy(face).addScaledVector(d, ahead).addScaledVector(e, aside * sun).add(V(0, up, 0)); s.target.position.copy(face); s.angle = angle; s.intensity = strength; };
-  put(key, .95, 1.25, .85, .42, key.k * .56 * k); put(rim, -1.25, -.75, .75, .5, rim.k * .5 * r); put(fill, 1.5, -.9, .12, .5, key.k * .17 * f); P.hemi.intensity = P.skyK * .62 * sky;
+  put(key, .95, 1.25, .85, .42 * wide, key.k * .56 * k); put(rim, -1.25, -.75, .75, .5 * wide, rim.k * .5 * r); put(fill, 1.5, -.9, .12, .5 * wide, key.k * .17 * f); P.hemi.intensity = P.skyK * .62 * sky;
 }
 
 /** No lamp is a point: from sliver to sliver of a frame its light comes from another spot of it, so shadows grow soft with distance. */
 function widen(P, i) { const a = i * 2.39996, r = Math.sqrt((i % 48) / 48), x = Math.cos(a) * r, y = Math.sin(a) * r; for (const [lamp, size] of [[P.key, .10], [P.rim, .06], [P.fill, .10]]) lamp.position.add(V(x * size, y * size, -x * size)); P.sun.position.set(5.2 + .16 * x, 4.6 + .16 * y, -8.2 + .10 * x); }
 
 /** The meeting room of Remotely, second floor of Norrsken House, as the game builds it. S.play: { cast: { lluc, iu, rosie }: people of src/people/head/looks.js, people: { lluc, iu, rosie }: scores as in Sitter, lines,
- * ticket: { from, to, lay, rest }: places and seconds, tap: the second a finger comes down on it, mug: { stand, from, to, push, free, stop, take, held, low, sink }: places (where it stands before he takes it, and the way it goes); seconds of the push, the release, the end of its glide, and from when the visitor has it in both hands, `sink` lower from `low` on }. A camera of the shot may say `lit`: { face: for whom the lamps stand, key, rim, fill, sky, sun: measures of their strength, side } and `without`: who is not there, for the lens stands in their place. */
+ * ticket: { from, to, lay, rest }: places and seconds, tap: the second a finger comes down on it, mug: { stand, from, to, push, free, stop, take, held, low, sink }: places (where it stands before he takes it, and the way it goes); seconds of the push, the release, the end of its glide, and from when the visitor has it in both hands, `sink` lower from `low` on }. A camera of the shot may say `lit`: { face: for whom the lamps stand (`both`: the two who ask), wide: of their cones, key, rim, fill, sky, sun: measures of their strength, side } and `without`: who is not there, for the lens stands in their place. */
 export async function remotely(L, S) {
   const back = alone(), scene = new THREE.Scene(), q = S.play, [firms, sound] = await Promise.all(['companies', 'film-voices-norrsken'].map(n => fetch(`./data/${n}.json`).then(r => r.json()))), firm = firms.find(c => c.id === 'remotely'), P = new Place('film-remotely');
   const was = structuredClone(SEAT); for (const [k, x, z] of Object.values(PLACES)) [SEAT[k][0], SEAT[k][1]] = [x, z]; try { meeting(P, { look: firm.look, name: firm.name, color: firm.color, people: 2, posters: ['Drafts only', 'Ask about the range', 'Who has the keys?'], boardTitle: 'Breakfast for 12', logo: `./data/logos/${firm.logo}`, level: firm.level }, firm.room); } finally { Object.assign(SEAT, was); }

@@ -3,7 +3,7 @@
 Nothing is recorded. A function gives one channel, or two where the thing is wide. `v` is how hard it is done, 0 to 1.
 """
 import numpy as np
-from score2_band import R, SR, _bow, bp, both, bump, ease, hiss, hp, hz, lp, modal, once, sec, shape, sweep
+from score2_band import R, SR, _bow, both, bump, ease, hiss, hp, hz, lp, modal, once, sec, shape, sweep
 from score2_city import add, breath, samples, stereo, thud, wander, wide
 
 GATE = 93
@@ -43,8 +43,8 @@ def revolving(d, v=.6):
     speed = ease(u / .22) * (1 - .55 * ease((u - .62) / .38))
     turn = np.cumsum(speed) / SR * 1.9
     wing = .28 + .72 * np.abs(np.sin(np.pi * turn)) ** 1.6
-    brush = np.stack([sweep(hiss(n), 700 + 2300 * wing * speed, .8, 1) for _ in (0, 1)]) * wing * speed * .62
-    air = shape(wide(n), both(hp(55), lp(330))) * wing * speed * .85
+    brush = np.stack([sweep(hiss(n), 700 + 2300 * wing * speed, .8, 1) for _ in (0, 1)]) * wing * speed * .95
+    air = shape(wide(n), both(hp(70), lp(420))) * wing * speed * .50
     drum = shape(_bow(31 + 26 * speed, hiss(n)), both(hp(60), lp(420))) * speed * .10
     side = np.sin(2 * np.pi * turn * .5) * .5
     return (brush + air + drum) * np.stack([1 - side, 1 + side]) * v * (1 - ease((u - .93) / .07))
@@ -269,17 +269,23 @@ def hum(m=GATE - 12, d=.42, v=.6):
 
 
 def slide(d, m0, m1, v=.5):
-    """A mug is pushed over the table: its foot sticks and slips, and the note it finds goes up; it stops with a small knock."""
+    """A mug is pushed over the table and glides on by itself: its foot sticks and slips, slower and lower, until it stands."""
     n = samples(d)
     u = np.linspace(0, 1, n)
-    f = hz(m0 + (m1 - m0) * ease(u))
-    speed = np.sin(np.pi * u ** .75) ** .6
+    speed = ease(u / .10) * (1 - u) ** .55
+    f = hz(m1 + (m0 - m1) * (1 - ease(u / .8)))
     foot = shape(_bow(f, hiss(n) * 1.1) * wander(n, 40, .6, 1), both(hp(240), bump(900, .8, 5), lp(3600))) * .15
-    grain = sweep(hiss(n), 900 + 1500 * speed, 1.1, 1) * wander(n, 70, .5, 1) * .42
+    grain = sweep(hiss(n), 700 + 1700 * speed, 1.1, 1) * wander(n, 70, .5, 1) * .42
     y = np.concatenate([(foot + grain) * speed, np.zeros(int(.5 * SR))])
-    add(y, clink(m1 + 12, .8), d, .62)
-    add(y, thud(.6, 120), d, .30)
+    add(y, clink(m1 + 12, .8), d, .34)
     return y * v
+
+
+@once
+def finger(v=.5):
+    """A fingertip on a sheet of paper on a table."""
+    t = sec(.09)
+    return (modal(1, ((165, 1, .05), (340, .7, .04), (720, .35, .02)), .09, 0, 1200, .0010) * .5 + shape(hiss(len(t)), both(hp(600), lp(3800))) * np.exp(-t * 190) * ease(t / .0008) * .35) * v
 
 
 @once

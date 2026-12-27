@@ -1,4 +1,6 @@
-import { glazed, MODULE as M, PANE, ROWS } from './_norrsken_skin.js';
+import { glazed, paving, MODULE as M, PANE, ROWS } from './_norrsken_skin.js';
+import { ground, STANDING } from './_norrsken_ground.js';
+import { roof } from './_norrsken_roof.js';
 
 const YAW = 1.0823,
   DEEP = 27.4,
@@ -15,7 +17,9 @@ const YAW = 1.0823,
     [33.5, 92.8],
     [5.1, 72.3],
   ],
-  LOFT = 34.2;
+  LOFT = 34.2,
+  /** The pavement, on which the floor of the hall lies too. */
+  KERB = 0.12;
 const southAt = z => EAST - z * 0.729,
   northAt = z => (z < 10.5 ? WEST + z * 1.4 : -80.4 + ((z - 10.5) * 23.4) / 16.9);
 const c = Math.cos(YAW),
@@ -35,14 +39,44 @@ export const meta = {
   kind: 'landmark',
   at: [41.36937365, 2.18878863],
   covers: [BODY.map(toMap), CUBE.map(toMap)],
+  solid: STANDING.map(L => L.map(toMap)),
 };
 
 export function build(k, detail) {
   const { THREE, box, cyl, prism, put, merge } = k,
     far = detail > 0,
     parts = {},
-    G = { position: [], normal: [], aPane: [], aEdge: [] };
+    G = { position: [], normal: [], aPane: [], aEdge: [] },
+    F = { position: [], normal: [], color: [] };
   const add = (slot, ...g) => (parts[slot] ||= []).push(...g.flat(4).filter(Boolean));
+
+  /** Four corners [x, y, z, u, v] in the metres of the house, given to the skin. */
+  const face = (P, n, kind, seed, edge) => {
+    for (const i of [0, 1, 2, 0, 2, 3]) {
+      const [x, y, z, u, v] = P[i];
+      G.position.push(x * c - z * s, y + KERB, x * s + z * c);
+      G.normal.push(n[0] * c - n[2] * s, n[1], n[0] * s + n[2] * c);
+      G.aPane.push(u, v, kind, seed);
+      G.aEdge.push(...edge);
+    }
+  };
+  const tone = new THREE.Color();
+  /** A flat piece on the pavement, `above` it by so much; outline in the metres of the house, convex. */
+  const lay = (L, above, hex) => {
+    tone.set(hex);
+    const area = L.reduce((t, p, i) => {
+        const q = L[(i + 1) % L.length];
+        return t + p[0] * q[1] - q[0] * p[1];
+      }, 0),
+      R = area > 0 ? [...L].reverse() : L;
+    for (let i = 1; i < R.length - 1; i++)
+      for (const p of [R[0], R[i], R[i + 1]]) {
+        const [x, z] = toMap(p);
+        F.position.push(x, KERB + above, z);
+        F.normal.push(0, 1, 0);
+        F.color.push(tone.r, tone.g, tone.b);
+      }
+  };
 
   /** One pane between two points of the plan, seen from the side on which `from` lies to the left. */
   const pane = (a, b, y0, y1, u0, u1, kind, seed) => {
@@ -54,15 +88,28 @@ export function build(k, detail) {
         [b[0], y1, b[1], u1, y1],
         [a[0], y1, a[1], u0, y1],
       ];
-    for (const i of [0, 1, 2, 0, 2, 3]) {
-      const [x, y, z, u, v] = P[i];
-      G.position.push(x * c - z * s, y, x * s + z * c);
-      G.normal.push(n[0] * c - n[2] * s, 0, n[0] * s + n[2] * c);
-      G.aPane.push(u, v, kind, seed);
-      G.aEdge.push(u0, u1, y0, y1);
-    }
+    face(P, n, kind, seed, [u0, u1, y0, y1]);
+  };
+  /** A sun panel, lower edge first. */
+  const tilt = (...P) => {
+    const w = Math.abs(P[1][0] - P[0][0]),
+      h = Math.hypot(P[3][1] - P[0][1], P[3][2] - P[0][2]),
+      uv = [
+        [0, 0],
+        [w, 0],
+        [w, h],
+        [0, h],
+      ];
+    face(
+      P.map((p, i) => [...p, ...uv[i]]),
+      [0, Math.abs(P[3][2] - P[0][2]) / h, (P[3][1] - P[0][1]) / h],
+      PANE.sun,
+      1,
+      [0, w, 0, h]
+    );
   };
   let count = 0;
+  const seaward = (a, b) => a[1] === b[1] && a[1] < 2;
   /** A wall from a to b, left to right for who stands before it. cuts: where its panes meet, in metres from a; of(column, row): the pane, or null for an opening. */
   const wall = (a, b, cuts, rows, of, u = 0) => {
     const l = Math.hypot(b[0] - a[0], b[1] - a[1]),
@@ -72,7 +119,7 @@ export function build(k, detail) {
         const kind = of(i, r);
         if (kind === null) continue;
         count++;
-        pane(at(cuts[i]), at(cuts[i + 1]), rows[r], rows[r + 1], u + cuts[i], u + cuts[i + 1], kind, kind === PANE.hall ? (a[1] ? 1 : -1) : count % 997);
+        pane(at(cuts[i]), at(cuts[i + 1]), rows[r], rows[r + 1], u + cuts[i], u + cuts[i + 1], kind, kind === PANE.hall ? (a[1] ? 1 : -1) : (seaward(a, b) ? -1 : 1) * (1 + (count % 997)));
       }
   };
   const cut = (...w) => w.reduce((L, q) => [...L, L.at(-1) + q], [0]);
@@ -159,7 +206,9 @@ export function build(k, detail) {
   crown(top[4], top[3]);
   crown([CLUB.x1, 8.3], [CLUB.x1, BACK.beach]);
   crown(top[0], [-70.5, 10.5]);
-  crown([-64, 21.6], top[5]);
+  crown([-70.5, 10.5], [-70, 18.1], true);
+  crown([-70, 18.1], top[5]);
+  crown([84.2, n0], [84.2, n1]);
 
   const STEEL = 0x8f8d86,
     CONCRETE = 0xb9b4a8,
@@ -202,27 +251,75 @@ export function build(k, detail) {
     bar('metal', a, b, 20.64, 0.03, 0.05, STEEL);
   }
 
-  for (const [tip, sign] of [
-    [EAST, 1],
-    [WEST, -1],
-  ]) {
-    const inner = sign > 0 ? 92.4 : -86.4,
-      z1 = 7.6,
-      floor = [
-        [inner, 0.05],
-        [tip - sign * 0.35, 0.05],
-        [(sign > 0 ? southAt(z1) : northAt(z1)) - sign * 0.12, z1],
-        [inner, z1],
-      ];
+  /** The open corners at both points: floors, a round pillar, glass before one's knees, and walls behind. */
+  const corner = (floor, walls, [px, pz], sill) => {
     for (const y of [7.9, 11.7]) {
-      add('stone', prism(floor, y - 0.35, y + 0.02, 0x8a8172));
-      add('stone', cyl(0.32, 0.32, 2.5, CONCRETE, far ? 8 : 18, tip - sign * 5.4, y + 1.25, 2.6));
-      add('clear', box(M * 3, 1.05, 0.024, 0xbfd8d2, tip - sign * 4.15, y + 0.56, 0.06));
+      add('plain', prism(floor, y - 0.35, y + 0.02, 0x8a8172), prism(floor, y + 2.42, y + 2.54, 0x7b6d52));
+      add('plain', cyl(0.32, 0.32, 2.5, CONCRETE, far ? 8 : 18, px, y + 1.25, pz));
+      bar('clear', ...sill, y + 0.56, 1.05, 0.024, 0xbfd8d2);
+      if (!far) bar('metal', ...sill, y + 1.1, 0.03, 0.04, STEEL);
     }
-    add('stone', prism(floor, 10.32, 10.42, 0x6d6149), prism(floor, 13.7, 13.8, 0x6d6149));
-    add('stone', box(0.2, 6, z1, 0x9b9486, inner, 10.8, z1 / 2));
-    add('stone', box(Math.abs(tip - inner) - 4, 6, 0.2, 0x9b9486, inner + sign * 1.6, 10.8, z1));
-  }
+    for (const [a, b] of walls) bar('plain', a, b, 10.8, 6, 0.16, 0x9b9486);
+  };
+  corner(
+    [
+      [92.4, 0.06],
+      [EAST - 0.4, 0.06],
+      [southAt(7.4) - 0.2, 7.4],
+      [92.4, 7.4],
+    ],
+    [
+      [[92.4, 0.1], [92.4, 7.4]],
+      [[92.4, 7.4], [southAt(7.4) - 0.2, 7.4]],
+    ],
+    [95.6, 2.4],
+    [[JOINT + 33 * M, 0.07], [JOINT + 36 * M, 0.07]]
+  );
+  corner(
+    [
+      [WEST + 0.6, 0.06],
+      [-86.6, 5.9],
+      [-86.6, 0.06],
+    ],
+    [[[-86.6, 0.1], [-86.6, 5.9]]],
+    [-90.2, 1.5],
+    [[JOINT - 55 * M, 0.07], [JOINT - 52 * M, 0.07]]
+  );
+  /** The stairs in the open, in a gap at each end: landings, flights between them and rails. */
+  const escape = (plan, [ax, az], [bx, bz], out) => {
+    for (const y of [2, 4.1, 6, 7.9, 9.8, 11.7, 13.7, 15.6]) {
+      add('plain', prism(plan, y - 0.16, y, 0xb4afa4));
+      bar('metal', ...out, y + 1.02, 0.05, 0.05, STEEL);
+      if (!far) for (let i = 1; i < 5; i++) bar('metal', ...out, y + i * 0.2, 0.014, 0.014, STEEL);
+    }
+    if (!far)
+      for (let i = 0; i < 8; i++) {
+        const y0 = [0, 2, 4.1, 6, 7.9, 9.8, 11.7, 13.7][i],
+          y1 = [2, 4.1, 6, 7.9, 9.8, 11.7, 13.7, 15.6][i];
+        for (let n = 0; n < 9; n++) add('plain', box(0.3, 0.16, 1.1, 0xa39e93, ax + ((bx - ax) * ((i % 2 ? 8 - n : n) + 0.5)) / 9, y0 + ((y1 - y0) * (n + 0.5)) / 9, i % 2 ? az : bz));
+      }
+  };
+  escape(
+    [
+      [84, n0 + 0.1],
+      [89.2, n0 + 0.1],
+      [86.4, n1 - 0.1],
+      [84, n1 - 0.1],
+    ],
+    [85, 12],
+    [88, 14.6],
+    [[89.3, n0 + 0.1], [86.5, n1 - 0.1]]
+  );
+  escape(
+    [
+      [-75.6, 10.6],
+      [-70.1, 10.6],
+      [-70.1, 14.5],
+    ],
+    [-74, 11.3],
+    [-71, 12.6],
+    [[-75.8, 10.6], [-70.1, 14.6]]
+  );
 
   const cube = CUBE.map((a, i) => [a, CUBE[(i + 1) % 4]]);
   cube.forEach(([a, b], i) => {
@@ -238,10 +335,52 @@ export function build(k, detail) {
   });
   add('stone', prism(CUBE, LOFT, LOFT + 0.2, 0xa9a9a4));
   for (const [a, b] of cube) bar('metal', a, b, LOFT + 1.03, 0.1, 0.24, 0x9fb0b4);
-  add('metal', put(box(7, 2.2, 5, 0xb9bcba), { at: [29.6, LOFT + 1.2, 68.4], rot: [0, -0.63, 0] }));
+  for (const [slot, w, h, d, hex, x, z] of [
+    ['metal', 12, 2.4, 7, 0xb9bcba, -4, 4],
+    ['metal', 7, 1.5, 9, 0x8d9192, 6, 6],
+    ['plain', 7.5, 2.6, 8.5, 0xcfc4a8, -9, -6],
+    ['plain', 7, 2.6, 8, 0xcfc4a8, 11.5, -1.5],
+    ['timber', 5, 0.1, 6, 0x5c4a3c, -13.5, 12.5],
+  ])
+    add(slot, put(box(w, h, d, hex, x, LOFT + 0.2 + h / 2, z), { rot: [0, -0.6286, 0], at: [29.55, 0, 68.4] }));
 
-  for (const L of Object.values(parts)) for (const g of L) put(g, { rot: [0, -YAW, 0] });
-  const g = new THREE.BufferGeometry();
-  for (const [name, a] of Object.entries(G)) g.setAttribute(name, new THREE.Float32BufferAttribute(a, a.length / (G.position.length / 3)));
-  return { parts, extra: [{ geo: g, mat: glazed(k) }] };
+  for (const [a, b] of [
+    [ring[0], ring[1]],
+    [ring[1], ring[2]],
+    [ring[5], ring[6]],
+    [ring[6], ring[7]],
+    [ring[7], ring[8]],
+    [ring[11], ring[0]],
+  ])
+    bar('stone', a, b, 0.03, 0.12, 0.12, 0x6f6d68);
+  bar('stone', CUBE[3], CUBE[0], 0.05, 0.2, 0.2, 0x5f6466);
+  add('paint', box(6.9, 3.4, 0.5, 0xe9e8e3, -13.6, 1.7, -0.1), box(5.4, 2.55, 0.06, 0x23282a, -13.6, 1.28, -0.36));
+  for (let i = 0; i <= 4; i++) add('metal', box(0.07, 2.55, 0.08, 0xb9bab6, -16.3 + i * 1.35, 1.28, -0.4));
+
+  roof(k, { add, tilt, far, R: 19.5, southAt });
+  ground(k, { add, lay, far, cube: CUBE });
+
+  const letters = k.decal(
+    put(k.card(7.4, 1.5), { rot: [0, Math.PI, 0], at: [37.35, 14.72, -0.1] }),
+    1024,
+    208,
+    (g, w, h) => {
+      g.clearRect(0, 0, w, h);
+      g.fillStyle = '#f4f5f1';
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.font = '600 178px Helvetica, Arial, sans-serif';
+      g.fillText('‹norrsken›', w / 2, h * 0.54, w - 12);
+    },
+    { clear: 1, glow: 1, key: 'norrsken-beach' }
+  );
+  const set = g => put(g, { rot: [0, -YAW, 0], at: [0, KERB, 0] });
+  for (const L of Object.values(parts)) for (const g of L) set(g);
+  set(letters.geo);
+  const shape = A => {
+    const g = new THREE.BufferGeometry();
+    for (const [name, a] of Object.entries(A)) g.setAttribute(name, new THREE.Float32BufferAttribute(a, a.length / (A.position.length / 3)));
+    return g;
+  };
+  return { parts, extra: [{ geo: shape(G), mat: glazed(k) }, { geo: shape(F), mat: paving(k) }, letters] };
 }

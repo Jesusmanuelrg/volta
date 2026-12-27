@@ -1,14 +1,17 @@
 import * as THREE from 'three';
 import { actor } from '../people/head/motion.js';
 import { Resident } from './resident.js';
+import { lids } from './lids.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), SIDES = ['L', 'R'];
 
 /** A person of the library at a table, close to the lens, whose hands can lie on things. Everything of Resident, and:
- * lang and lips of a line: its language, and how it is spoken if that is not how it is written ("one forty four");
+ * lang and phrases of a line: its language, and [[from, to, words], ...] when it is spoken with pauses or not as it is written ("one hundred and forty four"): seconds from its start;
+ * lids: 1 when the closed eyes of this person show stripes (lids.js); blink: seconds, at least 1.9 apart, or the later one falls out;
  * reach: { L, R }: functions of time -> [how far 0..1, place in the world, part of the hand that is to be there: 'wrist', 'palm' (where a hand holds things), 'tip' (of the index) or 'tips' (between index and ring finger)].
  * thumbs: { L, R }: functions of time -> [yaw, pitch, roll] of the thumb from its rest, as bend() of a head takes them.
  * An arm of the score without `on` keeps that place exactly, one with `on` is drawn to the table. */
 export class Sitter extends Resident {
+  async load(renderer) { await super.load(renderer); if (this.q.lids) lids(this.one.h); return this; }
   /** spot: (who or place, t) -> a point of the world; a point with `face: true` is somebody's face, and the eyes wander over it. */
   set(t, spot) {
     const { drive } = this.one, { q } = this, about = { seat: q.sit, table: q.sit ? .74 : 0, seed: q.seed };
@@ -22,7 +25,7 @@ export class Sitter extends Resident {
   /** The score, told from where the eyes are while sitting: heads turn too far down when they are thought to be those of somebody who stands. */
   study(spot, about) {
     const { drive } = this.one, { q } = this, places = {}, look = q.look.map(([s, who, ...more], i) => { const p = spot(who, s); places['p' + i] = { at: drive.toOwn(p.toArray()), face: !!p.face }; return [s, 'p' + i, ...more]; });
-    const score = { ...drive.score, seed: q.seed, wanders: false, places, look: [[-9, 'p0'], ...look], mood: q.mood || [], do: q.do || [], arms: q.arms || [], blink: q.blink || [], laugh: q.laugh || [], say: this.lines.map(l => ({ at: l.at, text: l.lips ?? l.words, lang: l.lang ?? 'en', seconds: l.sound.secs, energy: q.energy ?? 1, loud: u => l.sound.loud[Math.max(0, Math.min(l.sound.loud.length - 1, Math.round(u * 60)))] ?? 0 })) };
+    const score = { ...drive.score, seed: q.seed, wanders: false, places, look: [[-9, 'p0'], ...look], mood: q.mood || [], do: q.do || [], arms: q.arms || [], blink: q.blink || [], laugh: q.laugh || [], say: this.lines.flatMap(l => (l.phrases ?? [[0, l.sound.secs, l.words]]).map(([from, to, text]) => ({ at: l.at + from, text, lang: l.lang ?? 'en', seconds: to - from, energy: q.energy ?? 1, loud: u => l.sound.loud[Math.max(0, Math.min(l.sound.loud.length - 1, Math.round((from + u) * 60)))] ?? 0 }))) };
     drive.show(actor(score), 0, about); const [a, b] = drive.score.eyes, M = drive.M, from = [0, 1, 2].map(r => [0, 1, 2].reduce((s, k) => s + M[60 + r * 4 + k] * (a[k] + b[k]) / 2, M[60 + r * 4 + 3]));
     return actor({ ...score, from });
   }

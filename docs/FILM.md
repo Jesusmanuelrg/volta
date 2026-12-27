@@ -105,9 +105,9 @@ Rebuild the four plates together with `node tools/film.mjs plates office_superso
 | `hour` | `'morning'` (sun over the sea), `'noon'`, `'golden'` (low sun from the city side), `'night'`; or `{ like: 'golden', sun: [r, g, b], dir: [x, y, z] towards the sun, day: [r, g, b] daylight in the bake, lamp: 1, sky: [r, g, b] }`. `wet`: 0 to 1. Exposure is that of the game on that floor; the shot's `ev` and `look` come on top |
 | `floor`, `floors` | the storey the shot plays on, and the groups that are drawn (8 is the staircase, 9 the courts). Left out, both follow from the camera: all that its eye sees anywhere in the shot is there from the first frame, so nothing pops |
 | `players` | people for close shots, each lit by the light in the air of the room round them, with the sun behind the walls of the house. `floor` if it is not the shot's own, `name` to look at them |
-| ... `{ who: 'rosie', at, yaw, look, pose, hands, holds, sit, seated }` | the lead (`src/hero.js`). `look: [[t, place or name or 'lens', how far the chest turns, seconds], ...]`; `pose`: what `strike` in `keyart.js` takes, or a function of the second; `hands: { R: { at: [[t, [x, y, z]], ...] the wrist, fingers, palm: directions, grip: relax, flat, push, pinch, mug, fist, pole: the elbow, k: 0 to 1 } }`; `sit`: height of the seat, `seated: [[t, 0 to 1], ...]` |
+| ... `{ who: 'rosie', at, yaw, look, pose, hands, holds, sit, seated }` | the lead (`src/hero.js`). `look: [[t, place or name or 'lens', how far the chest turns, seconds], ...]`; `pose`: what `strike` in `keyart.js` takes, or a function of the second; `hands: { R: { at: [[t, [x, y, z]], ...] the wrist, fingers, palm: directions, grip: relax, flat, push, pinch, card, mug, fist, pole: the elbow, k: 0 to 1, point: 'card' or centimetres in the hand, if `at` is not the wrist, lean: how far she bends for it (.12 m) } }`; `sit`: height of the seat, `seated: [[t, 0 to 1], ...]` |
 | ... `{ id, head, at, yaw, look, L, R, smile, lines, holds, ... }` | the fine grade, as in `['players', ...]` above; hands also `mug`, `sip`, `phone`, `folded`, `pocket`, `hip`, `strap`, `tray`, `table`; `cast`: one of the library as they are |
-| ... `way: { pts: [[x, z], ...], speed, start, from }` | instead of `at`: they walk it with their soles on the floor. `speed`: metres a second or `[[t, v], ...]`, `start`: metres gone at second 0, `from`: the second they set off |
+| ... `way: { pts: [[x, z], ...], speed, start, from }` | instead of `at`: they walk it with their soles on the floor. `speed`: metres a second or `[[t, v], ...]`, `start`: metres gone at second 0, `from`: the second they set off. Rosie's way may lead over any stair of the house: her height and every sole follow the steps. With `yaw` as well, that is where they look while they stand still |
 | ... `seat: [x, z]`, `y` | on the nearest seat of the house, whatever its height; another height of the floor, also a function of the second (stairs, a lift) |
 | ... `holds: { thing, side, from, to, by, turn }` | `mug` (`color`, `coffee: 0`), `card`, or anything of `src/people/things.js` and `src/pigeon/held.js`; a list for several |
 | `props` | `{ thing, at: [x, y, z], yaw, size, from, to, contact }`. `at` may be a function of the second, or a list `[[x, y, z, yaw], ...]`: 144 mugs are one drawing |
@@ -187,6 +187,18 @@ writes `work/film/score.wav`, `score.png` (spectrogram, loudness) and `score-scr
 - The film opens with the band over the sea. Inside the temple one chord takes the place of the band. `eyes` is nearly silent: train, a heart that misses a beat, her breath, a small laugh. `snap` has the crack of the fingers and a run of small bells.
 - The lines and their times go to `work/film2/voices.json`. Recordings go to `work/film2/voices/<id>.wav`; stand-ins lie in `robot/`. "Qui és?" is a stand-in, made with `uv run --with numpy,praat-parselmouth tools/film/mouths.py`.
 
+## The film for Norrsken: its sound
+
+    uv run --with numpy,scipy,numba,pillow tools/score3.py                               both versions, with stems
+    uv run --with numpy,scipy,numba,pillow,mlx-whisper tools/score3_check.py hear        loudness, cues, clearness of the words, a chart
+
+writes `score.wav` (A, a rumba) and `score-b.wav` (B, the house plays house) to `work/film/norrsken`; `CUT=norrsken node tools/film.mjs` joins `score.wav` to the picture. `tools/norrsken.cut.json` is the only table: move a cue and music, noises and voices follow.
+
+- The beep of the NFC gate (A6, 1760 Hz) is the first note of the tune. The long note over the sea is the same A; the fall to the front door aims at it and stops one step before; the phone in the spa hums it an octave lower; it has the last word.
+- `score3_morning.py`: sea to zoom. `score3_groove.py`: tune, house instruments, version A. `score3_beach.py`: version B. `score3_film.py`: noises by shot. `score3_house.py`, `score3_band.py`: instruments. `score3_desk.py`: table and mixer.
+- The interview bass hums the tune and stops at the end of line `n2`, wherever that ends in the recording. Under the water the groove runs at half speed, so it stays in key, an octave down.
+- Voices come from `work/film-norrsken/voices/<id>.wav` of the main folder. A missing line falls back to the recording named in the table, then to a stand-in; `voices.json` says which.
+
 ## Key art
 
 The pictures behind the game's first screen, one for each way to go: `key_bike`, `key_pigeon`, `key_walk` (the platform) and `key_street` (the hill at blue hour). They are pages like any other but stand in `KEYART` in `src/film/shots/index.js`, not in the cut: `still` finds them, length, score and tests do not.
@@ -195,6 +207,18 @@ The pictures behind the game's first screen, one for each way to go: `key_bike`,
     node tools/keyart.mjs <folder> key_bike@1.5=bike key_pigeon@0=pigeon key_street@1.1=walk key_walk@3.25=metro
 
 `tools/keyart.mjs` lays a graduated filter over the logo's side (`SHADE`), takes specks out of the sky's photograph (`SPECKS`) and writes png, two sizes of webp and a tiny one in base64. `src/film/keyart.js` holds what the pages build: `sunglow`, `motes`, `lamp`, `birds`, `terraces`, `plumes` for the pigeon, and `strike`, which reads `lead.pose` (face, head, chest, hands of Rosie). `lead.gust` and `sway` blow her hair; `lead.walk` with `from: 99` has her on foot. A shot's `halation`, `grain` and `stars` (0 to 1) turn down the red glow of film, its grain and the drawn stars; `sun` may also carry any other field of an hour, such as `hor` or `pg`.
+
+## The film for Norrsken: the interview
+
+`CUT=norrsken`, page `src/film/norrsken/12_interview.js`, set `remotely` (`src/film/remotely.js`): the game's own meeting room (`office()` of `src/play/interview/office.js` with the `look` of the company), its table cleared, the corner behind the visitor dressed, the lamps set for each face as the game sets them.
+
+- **Who.** `REAL` at the top of the page: `false` shows the invented people of the public game (`marc` as Lluc, `bm5b` as Iu), `true` the heads of the private build. Names of the subtitles stand in the page and in the table.
+- **People at a table, close: `Sitter`** (`src/film/sitter.js`), a `Resident` whose hands lie on things: `reach: { R: t => [how far, place, 'palm' | 'tip' | 'tips' | 'wrist'] }` moves the arm until that part of the hand is there. An arm reaches about .5 m from the shoulder; beyond that the body has to lean (`do: 'overTheTable'`). `phrases` lay the lips along a recording with pauses. Blinks stand at least 1.9 s apart and never on a cut; `lids: 1` (`src/film/lids.js`) gives Rosie smooth lids when her eyes shut.
+- **Cameras.** `lit: { face, key, rim, fill, sky, sun, wide }` sets the lamps for one cut, `without: ['rosie']` takes away whoever sits where the lens stands. Cuts fall on thirtieths of a second; words must end on the same grid.
+- **Words.** `src/film/dialogue.js` draws subtitles (`line`), the list with its cursor (`choice`) and the letters (`mission`) as `src/play/interview/ui.js` draws them now.
+- **Things.** `src/film/mug.js`: `await mug({ coffee })` for a close view (11,000 triangles), `await mugs([[x, y, z, yaw, tilt], ...], { coffee })` for many in one draw call (500 each). Origin under the foot, handle at +x, print on both sides. `src/film/ticket.js`: the kitchen ticket, read from +z.
+- **Voices.** `CUT=norrsken uv run --with numpy tools/film/mouths.py` cuts the game's recordings (`clip`, `keep` in the table) into `work/film-norrsken/voices/<id>.wav` of the main folder and measures them for the lips.
+- **Shade in a lens blur.** `finish.sliver` counts the slivers of a frame, so that the grain of the shade differs in each and vanishes in their sum.
 
 ## Credits
 
