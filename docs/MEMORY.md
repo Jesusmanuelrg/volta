@@ -5,6 +5,7 @@ Barcelona's shapes and pictures live on the graphics card. After the first draw 
 **If you add something, keep to these rules**
 
 - A shape that is rewritten while the game runs (a flag, clock hands, a repainted bike) must say so: `geometry.attributes.position.setUsage(THREE.DynamicDrawUsage)`. Shapes with any such attribute are left alone. Forget it and you get `Cannot read properties of null` on the next change.
+- A large shape of which only a part is rewritten now and then, such as the crowd's outfits, says `geometry.userData.keep = true` instead. In Chrome on Windows (Direct3D 11), a `BatchedMesh` with `DynamicDrawUsage` is copied from the page's memory again for every drawing: 40 to 80 MB a frame for the street crowd.
 - Do not read `attribute.array` of something in the scene after loading. Bounding boxes and spheres are kept.
 - A picture made from numbers goes through `drop(texture)`.
 - Walls: `streets.side(i)` gives `[x, z, x, z]`; they are stored in one flat list.

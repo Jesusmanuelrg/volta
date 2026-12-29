@@ -211,7 +211,7 @@ export class Crowd extends THREE.BatchedMesh {
     if (!outfits) G = null;
     else {
       const streamed = ['position', 'normal', 'aUv', 'aB', 'aW', 'aDetail'].map(name => g.attributes[name]);
-      for (const attribute of [...streamed, g.index]) attribute.setUsage(THREE.DynamicDrawUsage);
+      g.userData.keep = true; // not DynamicDrawUsage: Chrome on Windows would copy the points of everybody again for every drawing
       this.wardrobe = new Wardrobe(outfits, file => loadBody(file, { size: T, fine: F }), (body, index) => {
         const vertex = v + index * OUTFIT_VERTICES, start = q + index * OUTFIT_INDICES, count = body.i.length;
         if (body.n > OUTFIT_VERTICES || count > OUTFIT_INDICES) throw new RangeError(`Oversized outfit ${body.id}`);
