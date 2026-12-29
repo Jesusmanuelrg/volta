@@ -60,6 +60,7 @@ export class Press {
   add(...L) { for (const t of L) if (t && !this.known.has(t)) { this.known.add(t); this.list.push(t); } }
   /** Finds the large coloured pictures of all materials that were drawn once and have not changed since. */
   scan(root) { root.traverse(o => { for (const m of [].concat(o.material || [])) if (!LEAVE.test(m.name + o.name)) for (const k in m) { const t = m[k]; if (t?.isTexture && t.colorSpace === THREE.SRGBColorSpace && t.version === 1 && /Canvas|ImageBitmap|HTMLImage/.test(t.image?.constructor?.name) && !t.isVideoTexture && sizeOf(t)[0] * sizeOf(t)[1] >= LARGE) this.add(t); } }); }
+  get busy() { return !!this.job || this.list.length > 0; }
   /** One strip. Says whether there is more to do. */
   step() {
     if (!this.ready) { if (this.ready === undefined && this.list.length) { this.ready = false; const M = machine(), was = this.r.getRenderTarget(); this.r.setRenderTarget(M.rt); this.r.compileAsync(M.scene, M.camera).then(() => this.ready = true); this.r.setRenderTarget(was); } return this.list.length > 0; }
