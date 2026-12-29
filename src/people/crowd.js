@@ -143,6 +143,15 @@ class Under extends THREE.InstancedMesh {
   put(x, y, z, yaw, a, b, k) { const n = this.count; if (n >= this.max || k < .02) return; const M = this.instanceMatrix.array, o = n * 16, c = Math.cos(yaw), s = Math.sin(yaw); M[o] = c * a; M[o + 1] = 0; M[o + 2] = s * a; M[o + 3] = 0; M[o + 4] = 0; M[o + 5] = 1; M[o + 6] = 0; M[o + 7] = 0; M[o + 8] = -s * b; M[o + 9] = 0; M[o + 10] = c * b; M[o + 11] = 0; M[o + 12] = x; M[o + 13] = y; M[o + 14] = z; M[o + 15] = 1; const C = this.instanceColor.array; C[n * 3] = C[n * 3 + 1] = C[n * 3 + 2] = k; this.count = n + 1; }
   raycast() {}
 }
+const AT = new THREE.Vector3();
+/** Gives one layer of a stack on the graphics card a new picture. three.js would make the smaller sizes of every layer again, which holds up a frame. */
+function relayer(renderer, stack, layer, data) {
+  const { width, height } = stack.image, sheet = new THREE.DataTexture(data, width, height);
+  sheet.colorSpace = stack.colorSpace; sheet.minFilter = stack.minFilter; sheet.generateMipmaps = sheet.needsUpdate = true;
+  renderer.initTexture(sheet); stack.mipmapsAutoUpdate = false; AT.z = layer;
+  for (let level = 0; width >> level; level++) renderer.copyTextureToTexture(sheet, stack, null, AT, level, level);
+  sheet.dispose();
+}
 export class Crowd extends THREE.BatchedMesh {
   #lids;
   #ownGeometry;
@@ -187,12 +196,12 @@ export class Crowd extends THREE.BatchedMesh {
       const [a, c, d] = b.idx;
       b.lods = [cut(a, start), cut(c, start + a), cut(d, start + a + c)];
       b.layer = layer;
-      A.set(b.a, layer * T * T * 4);
-      X.set(b.x, layer * F * F * 4);
       b.a = b.x = b.v = b.i = null;
     }
     bodies.forEach((b, k) => {
       const count = b.i.length;
+      A.set(b.a, k * T * T * 4);
+      X.set(b.x, k * F * F * 4);
       store(b, k, v, q);
       v += b.n;
       q += count;
@@ -201,14 +210,15 @@ export class Crowd extends THREE.BatchedMesh {
     const o = (L - 1) * T * T * 4, u = (L - 1) * F * F * 4; for (let i = 0; i < F * F; i++) { X[u + i * 4] = X[u + i * 4 + 1] = 128; X[u + i * 4 + 2] = 255; X[u + i * 4 + 3] = 0; } for (let i = 0; i < T * T; i++) A[o + i * 4 + 3] = 255; this.items = {}; const cells = new Map(); for (const p of props) { const g = p.geo, n = g.attributes.position.count, C = g.attributes.color, N = g.attributes.normal; for (let i = 0; i < n; i++) { const tint = p.tint?.(i) ? 1 : 0, key = [0, 1, 2].map(j => Math.round(C.array[i * 3 + j] * 255)).join() + ',' + tint; if (!cells.has(key)) cells.set(key, cells.size); const c = cells.get(key), cx = c % 16, cy = c >> 4; for (let j = 0; j < 3; j++) { G.p[(v + i) * 3 + j] = g.attributes.position.array[i * 3 + j]; G.n[(v + i) * 4 + j] = N.array[i * 3 + j] * 127; } G.n[(v + i) * 4 + 3] = 9 + (p.slot || 0); G.uv[(v + i) * 2] = (cx + .5) / 16 * 65535; G.uv[(v + i) * 2 + 1] = (cy + .5) / 16 * 65535; G.b[(v + i) * 4] = p.bone; G.w[(v + i) * 4] = 255; } for (let i = 0; i < g.index.count; i++) I[q + i] = g.index.array[i] + v; this.items[p.id] = { start: q * 4, count: g.index.count, r: p.r || .5 }; v += n; q += g.index.count; }
     const s = new THREE.Color(), tile = T / 16; for (const [key, c] of cells) { const [r, g, b, t] = key.split(',').map(Number); s.setRGB(r / 255, g / 255, b / 255).convertLinearToSRGB(); for (let y = 0; y < tile; y++) for (let x = 0; x < tile; x++) { const i = o + (((c >> 4) * tile + y) * T + (c % 16) * tile + x) * 4; A[i] = s.r * 255; A[i + 1] = s.g * 255; A[i + 2] = s.b * 255; } const m = F / 16; for (let y = 0; y < m; y++) for (let x = 0; x < m; x++) X[u + (((c >> 4) * m + y) * F + (c % 16) * m + x) * 4 + 3] = t * 255; }
     const g = new THREE.BufferGeometry(); g.setAttribute('aDetail', new THREE.BufferAttribute(G.detail, 4)); g.setAttribute('position', new THREE.BufferAttribute(G.p, 3)); g.setAttribute('normal', new THREE.BufferAttribute(G.n, 4, true)); g.setAttribute('aN', g.attributes.normal); g.setAttribute('aUv', new THREE.BufferAttribute(G.uv, 2, true)); g.setAttribute('aB', new THREE.BufferAttribute(G.b, 4)); g.setAttribute('aW', new THREE.BufferAttribute(G.w, 4, true)); g.setIndex(new THREE.BufferAttribute(I, 1)); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e6); g.boundingBox = new THREE.Box3(new THREE.Vector3(-1e6, 0, -1e6), new THREE.Vector3(1e6, 3, 1e6)); this.geometry.dispose(); this.geometry = g;
-    const arr = (d, srgb) => { const n = srgb ? T : F, t = new THREE.DataArrayTexture(d, n, n, L); t.format = THREE.RGBAFormat; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 4; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; t.onUpdate = () => { if (!outfits) t.image.data = null; t.onUpdate = null; }; return t; }; this.tex = [arr(A, 1), arr(X)];
-    if (!outfits) A = X = G = null;
+    const arr = (d, srgb) => { const n = srgb ? T : F, t = new THREE.DataArrayTexture(d, n, n, L); t.format = THREE.RGBAFormat; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 4; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; t.onUpdate = () => { t.image.data = null; t.onUpdate = null; }; return t; }; this.tex = [arr(A, 1), arr(X)]; A = X = null;
+    if (!outfits) G = null;
     else {
       const streamed = ['position', 'normal', 'aUv', 'aB', 'aW', 'aDetail'].map(name => g.attributes[name]);
       for (const attribute of [...streamed, g.index]) attribute.setUsage(THREE.DynamicDrawUsage);
       this.wardrobe = new Wardrobe(outfits, file => loadBody(file, { size: T, fine: F }), (body, index) => {
         const vertex = v + index * OUTFIT_VERTICES, start = q + index * OUTFIT_INDICES, count = body.i.length;
         if (body.n > OUTFIT_VERTICES || count > OUTFIT_INDICES) throw new RangeError(`Oversized outfit ${body.id}`);
+        const pictures = [body.a, body.x];
         store(body, bodies.length + index, vertex, start);
         for (const attribute of streamed) {
           attribute.addUpdateRange(vertex * attribute.itemSize, body.n * attribute.itemSize);
@@ -216,10 +226,10 @@ export class Crowd extends THREE.BatchedMesh {
         }
         g.index.addUpdateRange(start, count);
         g.index.needsUpdate = true;
-        for (const tex of this.tex) {
-          if (!tex.onUpdate) tex.addLayerUpdate(body.layer);
-          tex.needsUpdate = true;
-        }
+        this.tex.forEach((tex, k) => {
+          if (tex.image.data) tex.image.data.set(pictures[k], body.layer * pictures[k].length);
+          else relayer(this.renderer, tex, body.layer, pictures[k]);
+        });
       });
     }
   }
@@ -276,7 +286,7 @@ export class Crowd extends THREE.BatchedMesh {
     super.dispose();
   }
   use(l) { this._multiDrawStarts = l.s; this._multiDrawCounts = l.c; this._multiDrawCount = l.n; }
-  onBeforeRender() { this.use(this.main); } onBeforeShadow() { this.use(this.dark); }
+  onBeforeRender(renderer) { this.renderer = renderer; this.use(this.main); } onBeforeShadow(renderer) { this.renderer = renderer; this.use(this.dark); }
   begin() { this.turn++; this.main.n = this.dark.n = this.under.count = 0; this.tris = 0; this.wardrobe?.begin(); }
   /** Puts one drawing on the list. row: which person; part: {start, count}. */
   add(l, part, row) { if (!part.count || l.n >= this.maxDraw) return; l.s[l.n] = part.start; l.c[l.n] = part.count; this.ids[(l === this.dark ? this.maxDraw : 0) + l.n] = row; l.n++; if (l === this.main) this.tris += part.count / 3; }
