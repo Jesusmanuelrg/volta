@@ -182,7 +182,7 @@ async function boot() {
   await self.FLOOR?.chosen?.();
   drive.choose(self.FLOOR?.carModel, self.FLOOR?.carColour);
   if (ui.loadEl.querySelector('input:checked')?.value === 'car') await drive.tesla?.equip(drive.prepare);
-  await wardrobe.done; ui.progress(1, 'Ready'); firsts.on = sky.open = !/[?&]film/.test(location.search); mode = 'ride'; fly = intro(); prev = performance.now(); tick(prev); walk.first(ui.loadEl.querySelector('input:checked')?.value); requestAnimationFrame(() => { ui.ready(); self.COUNT?.('ride'); }); warmed(); if (document.querySelector('meta[name=rooms]')) import('./together/index.js').then(m => m.start(window.LDN)).catch(e => console.warn('together', e)); allWarm.then(() => { sky.prepare(); press.add(horizon.tex.fine, horizon.tex.coarse, rooms(), LOGO.tLogo.value, pic.tC.value, pic.tN.value); press.scan(scene); }); allWarm.then(() => import('./transit/index.js')).then(m => m.start(window.LDN)).then(b => { below = b; }).catch(e => console.error('transit', e)); setTimeout(() => ui.riding(mode === 'ride'), 6200);
+  await wardrobe.done; ui.progress(1, 'Ready'); firsts.on = sky.open = !/[?&]film/.test(location.search); mode = 'ride'; fly = intro(); prev = performance.now(); tick(prev + SHORTEST); walk.first(ui.loadEl.querySelector('input:checked')?.value); requestAnimationFrame(() => { ui.ready(); self.COUNT?.('ride'); }); warmed(); if (document.querySelector('meta[name=rooms]')) import('./together/index.js').then(m => m.start(window.LDN)).catch(e => console.warn('together', e)); allWarm.then(() => { sky.prepare(); press.add(horizon.tex.fine, horizon.tex.coarse, rooms(), LOGO.tLogo.value, pic.tC.value, pic.tN.value); press.scan(scene); }); allWarm.then(() => import('./transit/index.js')).then(m => m.start(window.LDN)).then(b => { below = b; }).catch(e => console.error('transit', e)); setTimeout(() => ui.riding(mode === 'ride'), 6200);
   if (/[?&]film/.test(location.search)) (await import('./film.js')).start(window.LDN);
 }
 /** Shaders are most of the wait on a first visit. So the loading screen only waits for what the opening flight can see; the rest is compiled in the background during the ride, and each thing appears once the graphics card is ready for it. Rosie does not wait: all of her is ready before the start, as she may be seen from outside at any moment. */
@@ -251,7 +251,7 @@ function roadMap() { // pale street lines, only seen from the city map
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); const m = new THREE.Mesh(g, lies(new THREE.MeshBasicMaterial({ color: 0xf2ead6, side: THREE.DoubleSide, fog: false, depthTest: false }))); m.renderOrder = 15; m.visible = false; m.frustumCulled = false; scene.add(m); return m; }
 const ease = t => t < .5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
 let prev = 0, fpsSample, awake = 0;
-const REST = 250, SETTLE = 4000; // milliseconds
+const SHORTEST = 9.5, REST = 250, SETTLE = 4000; // milliseconds. A screen of 120 pictures a second gets every second one; up to 100 a second, all are drawn
 for (const e of ['keydown', 'pointerdown', 'input']) addEventListener(e, () => { awake = performance.now() + SETTLE; }, true);
 /** Behind the menu the town stands still: once it is built and nobody has touched a setting for a while, a few pictures a second are enough. */
 const resting = now => mode === 'pause' && now > awake && now - prev < REST && !resized && !change && !cells.busy && !world.busy && !waiting.size && !press.busy && !window.LDN.together?.rooms.people.size;
@@ -264,7 +264,7 @@ function updateFps(now) {
   fpsSample = { time: now, frames };
 }
 function tick(now) {
-  if (resting(now)) return requestAnimationFrame(tick);
+  if (now - prev < SHORTEST || resting(now)) return requestAnimationFrame(tick);
   const raw = Math.min(.1, (now - prev) / 1000 || .016), dt = Math.min(.05, raw) * (drive?.boost.pace ?? 1); prev = now;
   const before = frames;
   if (!frozen && !hold) { sim(dt); render(raw, dt); }
