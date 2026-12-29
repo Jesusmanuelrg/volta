@@ -3,18 +3,15 @@ import * as THREE from 'three'; import { MeshoptDecoder } from 'three/addons/lib
 import { Wardrobe } from './wardrobe.js';
 const OUTFIT_VERTICES = 20000, OUTFIT_INDICES = 110000;
 const T = 1024, W = NB * 3 + 14, PAL = NB * 3 + 2, LAST = NB * 3 + 13, b64 = s => { if (Uint8Array.fromBase64) return Uint8Array.fromBase64(s); const b = atob(s), a = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return a; };
-async function pixels(s, side, layers = 1) {
-  const bm = await createImageBitmap(new Blob([b64(s)], { type: 'image/webp' }), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
-  const canvas = new OffscreenCanvas(side, side), ctx = canvas.getContext('2d', { willReadFrequently: true });
-  const packed = layers > 1 && new Uint8Array(side * side * 4);
-  for (let k = 0; k < layers; k++) {
-    ctx.drawImage(bm, 0, k * bm.height / layers, bm.width, bm.height / layers, 0, 0, side, side);
-    const data = ctx.getImageData(0, 0, side, side).data;
-    if (!packed) { bm.close(); return data; }
-    for (let i = 0; i < data.length; i += 4) packed[i + k] = data[i];
+let painter = null, asked = 0; const answers = new Map();
+/** Unpacks a picture beside the game, in pixels-worker.js: a new outfit would hold up a frame here. */
+function pixels(s, side, layers = 1) {
+  if (!painter) {
+    painter = new Worker(new URL('./pixels-worker.js', import.meta.url), { type: 'module' });
+    painter.onmessage = ({ data: { id, data, error } }) => { const [done, failed] = answers.get(id); answers.delete(id); error ? failed(new Error(error)) : done(data); };
+    painter.onerror = e => { for (const [, failed] of answers.values()) failed(new Error(e.message || 'pixels-worker.js did not start')); answers.clear(); };
   }
-  bm.close();
-  return packed;
+  return new Promise((done, failed) => { const id = asked++, file = b64(s); answers.set(id, [done, failed]); painter.postMessage({ id, file, side, layers }, [file.buffer]); });
 }
 const portraits = new Map();
 function loadPortrait(id, size, fine) {
